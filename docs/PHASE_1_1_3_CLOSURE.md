@@ -9,7 +9,7 @@ Do not push or deploy until Codex accepts this revision.
 | Item | Value |
 |------|-------|
 | Baseline (second Codex REJECT) | `1c331ddb251b1c489d5203460c060a8bee1ab26d` |
-| Final (this closure commit) | `04a65e69f695df724137697c574c2aa33a1ef795` |
+| Final (this closure commit) | `222cfd9b4b5e16319a2a628bd26529de24b5d636` |
 | Branch | `main` |
 
 ## Mandatory local gates
