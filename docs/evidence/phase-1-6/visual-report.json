@@ -1,0 +1,118 @@
+{
+  "base": "http://localhost:3030",
+  "consoleErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://localhost:3030/this-page-does-not-exist-academy-dan/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://localhost:3030/this-page-does-not-exist-academy-dan/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://localhost:3030/this-page-does-not-exist-academy-dan/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://localhost:3030/this-page-does-not-exist-academy-dan/"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://localhost:3030/this-page-does-not-exist-academy-dan/"
+    }
+  ],
+  "overflows": [],
+  "screenshots": [
+    {
+      "file": "home-360x800.png",
+      "status": 200,
+      "viewport": "360x800",
+      "overflowX": false
+    },
+    {
+      "file": "schedule-360x800.png",
+      "status": 200,
+      "viewport": "360x800",
+      "overflowX": false
+    },
+    {
+      "file": "404-360x800.png",
+      "status": 404,
+      "viewport": "360x800",
+      "overflowX": false
+    },
+    {
+      "file": "home-390x844.png",
+      "status": 200,
+      "viewport": "390x844",
+      "overflowX": false
+    },
+    {
+      "file": "schedule-390x844.png",
+      "status": 200,
+      "viewport": "390x844",
+      "overflowX": false
+    },
+    {
+      "file": "404-390x844.png",
+      "status": 404,
+      "viewport": "390x844",
+      "overflowX": false
+    },
+    {
+      "file": "home-768x1024.png",
+      "status": 200,
+      "viewport": "768x1024",
+      "overflowX": false
+    },
+    {
+      "file": "schedule-768x1024.png",
+      "status": 200,
+      "viewport": "768x1024",
+      "overflowX": false
+    },
+    {
+      "file": "404-768x1024.png",
+      "status": 404,
+      "viewport": "768x1024",
+      "overflowX": false
+    },
+    {
+      "file": "home-1366x768.png",
+      "status": 200,
+      "viewport": "1366x768",
+      "overflowX": false
+    },
+    {
+      "file": "schedule-1366x768.png",
+      "status": 200,
+      "viewport": "1366x768",
+      "overflowX": false
+    },
+    {
+      "file": "404-1366x768.png",
+      "status": 404,
+      "viewport": "1366x768",
+      "overflowX": false
+    },
+    {
+      "file": "home-1920x1080.png",
+      "status": 200,
+      "viewport": "1920x1080",
+      "overflowX": false
+    },
+    {
+      "file": "schedule-1920x1080.png",
+      "status": 200,
+      "viewport": "1920x1080",
+      "overflowX": false
+    },
+    {
+      "file": "404-1920x1080.png",
+      "status": 404,
+      "viewport": "1920x1080",
+      "overflowX": false
+    }
+  ]
+}

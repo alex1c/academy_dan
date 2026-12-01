@@ -20,7 +20,8 @@ Academy Dan — WordPress foundation for an academy schedule portal. Repository 
 
 ## Preferred workflow
 
-- Read `docs/PROJECT_REQUIREMENTS.md`, `docs/ARCHITECTURE.md`, `docs/WORDPRESS_BASELINE.md`, and `docs/ROADMAP.md`.
+- Read `docs/PROJECT_REQUIREMENTS.md`, `docs/ARCHITECTURE.md`, `docs/WORDPRESS_BASELINE.md`, `docs/ROADMAP.md`, and (after 1.5) `docs/PHASE_1_5_ACCEPTANCE.md`.
+- Portal visuals: `docs/DESIGN_SYSTEM.md` + `themes/academy-dan-child/` (do not put schedule business logic in the theme).
 - Prefer scripts/docs/templates over new runtime dependencies.
 - After Compose edits, run `scripts/check-compose.sh` and `scripts/check-secrets.sh`.
 - Comment non-obvious code in **English**.
