@@ -8,7 +8,7 @@ Academy Dan — WordPress foundation for an academy schedule portal. Repository 
 
 1. **Do not** SSH to `188.225.26.192` / `node.forest-music.ru` unless the human explicitly opens a deployment phase.
 2. **Do not** change DNS, Certbot live state, or other projects on the shared host.
-3. **Do not** `git push` until an independent audit accepts Phase 1.0 (or the human overrides).
+3. **Do not** `git push` unless the human opens a publication/deploy phase (Phase 1.1 accepted at `e8fd2dd`; see `docs/PHASE_1_1_ACCEPTANCE.md`). Never force-push `main`.
 4. **Do not** commit `.env`, dumps, uploads, private keys, rclone configs, or personal datasets.
 5. **Do not** use `docker compose down -v` in documented routine procedures (except isolated restore-test cleanup of `academy_dan_restore_test_*`).
 6. **Do not** add `privileged: true` or mount `/var/run/docker.sock`.

@@ -19,16 +19,22 @@
 - Python `tarfile` archive validate/extract; strict manifest schema; Compose project ownership; shared ops lock; restore health gates; env `$` rejection.
 - Mandatory disposable seeded E2E (`tests/e2e/run-disposable-e2e.sh`) + Stage D failure injection.
 
-## Phase 1.1.5 — Targeted final corrections (current)
+## Phase 1.1.5 — Targeted final corrections
 
 - Restore `--continue-recovery` after failed import; public `wp.sh` always ops-locked; disposable E2E never touches primary `.env`.
 - Small P2/P3: dotenv reject list, offsite D6, failure log rc, mkdir lock EXIT cleanup.
-- **No** schedule MVP, remote deploy, or `git push` in this phase.
-- Exit: P1 regressions + full E2E PASS → Codex recheck → Phase 1.1 deploy go-ahead.
+- Codex at `e8fd2dd` → **APPROVE WITH CONDITIONS** (all remaining P1 CLOSED). See `docs/PHASE_1_1_ACCEPTANCE.md`.
 
-## Phase 1.1 — Controlled server deployment
+## Phase 1.2.1 — GitHub publication (current)
+
+- Record Phase 1.1 acceptance + non-blocking P2 debt; push accepted `main` to GitHub.
+- **No** schedule MVP; **no** production SSH/deploy in this phase.
+- Exit: remote `main` matches accepted tree → **READY FOR SERVER DEPLOYMENT**.
+
+## Phase 1.1 — Controlled server deployment (next)
 
 - `/opt/academy_dan`, secrets, Compose, Apache, Certbot, access lock, systemd backups.
+- Production gates remain open until measured/configured on the host (Apache protect+ACME, Certbot, timers, offsite, WAF, admin 2FA, Updraft remotes, shared-host capacity).
 - Site labeled **demo/test** until branding approval.
 
 ## Phase 1.2 — WordPress hardening & baseline activation

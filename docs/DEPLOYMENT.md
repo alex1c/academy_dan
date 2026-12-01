@@ -1,6 +1,8 @@
 # Deployment guide
 
-Phase 1.1.3 prepares artifacts and proves local disposable backup/restore. **Do not deploy to production until after Codex recheck and an explicit go-ahead.**
+Phase 1.1 infrastructure is **accepted** at `e8fd2dde08eb46e3baae45b99f306acc80637a67` (Codex: APPROVE WITH CONDITIONS). See `docs/PHASE_1_1_ACCEPTANCE.md`.
+
+Local disposable backup/restore is proven. **Server deployment** still requires an explicit go-ahead and completion of production-stage gates (Apache protect+ACME, Certbot, systemd timers, offsite backup, Wordfence WAF, admin 2FA, Updraft remotes, shared-host capacity measurements).
 
 ## Server facts (reference)
 
