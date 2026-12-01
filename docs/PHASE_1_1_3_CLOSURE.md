@@ -10,7 +10,7 @@ Do not push or deploy until Codex accepts this revision.
 |------|-------|
 | Baseline (second Codex REJECT) | `1c331ddb251b1c489d5203460c060a8bee1ab26d` |
 | Implementation commit | `222cfd9b4b5e16319a2a628bd26529de24b5d636` |
-| Final HEAD | `208f505ed6b32fc92d33f897dda0d20d046512fd` |
+| Final HEAD | run `git rev-parse HEAD` on `main` (docs tip commits may follow) |
 | Branch | `main` |
 
 ## Mandatory local gates
