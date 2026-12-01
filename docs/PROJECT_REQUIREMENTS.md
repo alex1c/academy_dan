@@ -6,13 +6,13 @@ Portal for class schedules at the Maritime Technical Academy named after Admiral
 
 Official public information source: [https://spbmta.com/](https://spbmta.com/).
 
-**Strategic intent:** treat the system as a potentially **replicable product** for colleges, technical schools, and training centres — not only a one-off site for a single academy.
+**Strategic intent:** a potentially **replicable product** for colleges, technical schools, and training centres — not only a one-off site for a single academy.
 
 ### Separation of product vs organization skin
 
 | Layer | Contents |
 |-------|----------|
-| Universal schedule logic | Calendar rules, rooms, teachers, groups, conflicts, copy/rollback — **configurable**, organization-agnostic |
+| Universal schedule logic | Calendar, rooms, teachers, groups, conflicts, copy, archive, history — **configurable**, organization-agnostic |
 | Organization branding | Name, logo, colours, contacts, social links, thematic imagery — WordPress / Kadence / child theme |
 | Initial academy profile | Defaults and content for СПб МТА after branding approval |
 
@@ -22,130 +22,112 @@ Do not hard-wire schedule behaviour to Kadence markup or to one academy’s visu
 
 | Entity | Approximate count | Notes |
 |--------|-------------------|-------|
-| Classrooms | ~70 | |
-| Teachers | ~50 | |
-| Study groups | ~27 | |
-| Buildings (schedule scope) | 1 initially | Official academy has multiple площадки; product must allow **multiple buildings** later |
+| Classrooms | ~70 | Types + optional capacity in MVP |
+| Teachers | ~50 | Availability constraints in MVP |
+| Study groups | ~27 | Optional headcount in MVP |
+| Buildings | 1 initially (UI simplified) | **Multi-building supported in MVP**; single-building orgs get a simplified UI |
 
 ## Functional expectations (overall product)
 
-- Operational weekly schedule.
-- Schedule changes typically 2–3 days per week.
+- Operational weekly schedule with frequent small changes (about 2–3 days per week).
 - Public read access without registration.
 - Editing by authorized staff only.
-- No merging of groups and no subgroup splits in the **initial** academy model (architecture may allow later expansion).
 - News and announcements via WordPress.
+- Owner decision (MVP scope): implement **simple universal** features in the first product version; defer **complex** features — see below.
 
-## Product extensibility (future architecture)
+## MVP scope (first product version)
 
-Configure cheap/simple features. Keep complex features as **architectural hooks** until necessity is confirmed. Unused capabilities must **not** clutter the admin UI (progressive disclosure / feature flags).
+Documented for implementation in **schedule phases after** infrastructure and evaluation of existing plugins. **Not implemented in Phase 1.0.**
 
-### Should be configurable (prefer data/settings)
+Optional organization settings may turn features off. **Disabled features must not clutter the UI.**  
+**Security, data integrity, backup/restore, and change-history recovery mechanisms are not optional** and cannot be disabled.
 
-- Arbitrary number of academic working days per week / period.
-- Configurable lesson grid and bell times.
-- Optional odd/even week patterns.
-- Teacher availability constraints (when confirmed).
-- Allowed and preferred classrooms per discipline.
-- Multiple buildings / campuses.
-- Organization branding fields (see `docs/DESIGN_SYSTEM.md`).
+| Area | MVP capability |
+|------|----------------|
+| Buildings | Multiple buildings; simplified UI when the organization has only one |
+| Week length | Configurable academic week duration / working-day pattern |
+| Periods & bells | Configurable number of lessons and bell time grid |
+| Week parity | Odd / even weeks |
+| Calendar | Academic calendar with exceptions (holidays, vacations, transfers, etc.) |
+| Rooms | Room types; optional capacity |
+| Groups | Optional group size (headcount) |
+| Disciplines ↔ rooms | Allowed and preferred rooms |
+| Teachers | Availability constraints |
+| Absences / practice | Group absence periods and educational practice periods |
+| Rooms UX | Search for free rooms |
+| Editing aids | Copy day schedule; copy week schedule |
+| Integrity | Conflict checks |
+| Exchange | Excel import and export |
+| Retention | Schedule archive |
+| Audit | Change history and restore of previous versions |
+| Branding | Configurable organization appearance (see `docs/DESIGN_SYSTEM.md`) |
 
-### Architectural placeholders only (do not build until needed)
+### Academy calendar defaults (profile data, not hard-coded)
 
-- Subgroups and joint / combined classes.
-- Optional automatic timetable generation module (pluggable).
-- Deep multi-campus operational workflows beyond a building dimension.
+For the Senyavin academy tenant, confirmed patterns (01.12.2026) should be expressible via the MVP calendar settings:
 
-### Explicitly out of scope for architecture inflation
+| Period | Pattern | Status |
+|--------|---------|--------|
+| September | Five-day week | Confirmed |
+| May | Five-day week | Confirmed |
+| Other academic months | Six-day week | Confirmed |
+| Summer | TBD | Needs academy clarification; still configurable |
 
-- SaaS multi-tenancy platforms.
+## Deferred features (later stages)
+
+Do **not** implement in MVP. Leave room for extension **without** premature heavy abstractions or a core rewrite.
+
+- Subgroups.
+- Joint classes (several groups in one lesson).
+- Multiple teachers on one lesson.
+- Automatic timetable generation.
+- Teaching-load accounting.
+- Curriculum / syllabus fulfillment control.
+- Integrations with external systems.
+- Telegram and push notifications.
+- Mobile applications.
+- SaaS multi-tenancy.
+
+### Architecture inflation — explicitly rejected for now
+
 - Microservices split for its own sake.
-- Other over-engineering not required for a single-VM WordPress product that can be copied per institution.
-
-## Academic calendar and working days (academy input 01.12.2026)
-
-These rules apply to the **future schedule domain**. They must **not** be hard-coded as fixed weekday lists in application code. Phase 1.0 only documents them.
-
-| Period | Working-day pattern | Status |
-|--------|---------------------|--------|
-| September | Five-day academic week | Confirmed by academy |
-| May | Five-day academic week | Confirmed by academy |
-| Other months of the academic period | Six-day academic week | Confirmed by academy |
-| Summer months | Pattern TBD | **Requires clarification** from the academy |
-
-### Calendar architecture requirements (future implementation)
-
-- **Configurable academic calendar** — working days are data/configuration, not compile-time or hard-coded constants.
-- **Exceptions** must be supported, including at least:
-  - public holidays;
-  - vacations / каникулы;
-  - practical training periods (практика);
-  - transferred / substituted academic days (переносы учебных дней).
-- Calendar configuration must be editable by authorized staff without code changes.
-- When copying a weekly schedule and when validating conflicts, the engine must respect the active calendar (working days + exceptions) for the target dates.
-
-## Disciplines and classrooms (academy input 01.12.2026)
-
-- Some disciplines are **bound to specific classrooms**.
-- The data model must allow a discipline to be linked to **one or more** allowed and/or preferred rooms.
-- **General-purpose classrooms** must remain available for disciplines without a hard room binding.
-- Room constraints must be enforced (or clearly warned) during:
-  - schedule conflict checks;
-  - copying / rolling a schedule to another week or period.
+- Premature complex domain frameworks beyond clear MVP entities and organization feature flags.
 
 ## Branding & presentation
 
 - Visual concept: modern, strict educational portal with **maritime** styling.
 - Stack: free Kadence + Gutenberg + standard WordPress settings; optional **child theme** (never edit upstream Kadence).
-- Configurable: organization name, logo, favicon, palette, contacts, official site URL, social links, thematic images.
-- Official symbols/logos only after academy approval; until then the test site is a **demo**, not an official resource.
-- Do not mass-copy official-site media into the public GitHub repository.
+- Official symbols only after academy approval; until then the test site is a **demo**.
 - Details: `docs/DESIGN_SYSTEM.md`.
 
-## Open questions (not yet confirmed)
+## Open questions (configuration values, not MVP existence)
 
-Do **not** invent defaults in code until the academy confirms:
+MVP **includes** the mechanisms; exact academy numbers may still need confirmation:
 
-- Number of periods (пар) per day.
-- Exact bell / lesson time grid.
-- Whether automatic timetable generation is required.
-- Teacher availability constraints (unavailable slots, part-time limits, etc.).
-- Exact summer-month working-day pattern and academic-year boundaries.
-- Approved official logo / colour brand book for production use.
+- Default period count and bell times for СПб МТА.
+- Summer-month pattern for the academy profile.
+- Approved official logo / colour brand book for production.
+
+Automatic scheduling is **deferred** (not an open MVP question).
 
 ## Administration expectations
 
-- Portal may be operated by a **non-expert** user.
-- Separate **administrator** and **dispatcher** powers (least privilege).
-- Two-factor authentication for privileged accounts.
-- Action audit journal (who changed what).
-- Russian quick-start / admin / recovery guides for non-technical staff.
-- Future schedule module **must** support change history, undo of individual operations, and restore of a week version.
-- Admin UI must stay simple: hide unused product capabilities until enabled.
+- Usable by a **non-expert** administrator / dispatcher.
+- Administrator vs dispatcher separation; 2FA; action journal.
+- Russian operator guides.
+- Organization feature toggles hide unused MVP options from the UI.
+- Platform security, integrity, and recovery controls remain always on.
 
 ## Phase 1.0 scope
 
-In scope:
+In scope: infrastructure, WP baseline, DR/rollback, docs (including this MVP decision), branding readiness placeholders.  
+Out of scope: implementing MVP schedule features, Ulcine/plugin integration work, remote deploy, `git push` before audit.
 
-- Reproducible WordPress + MariaDB Docker Compose environment.
-- WP-CLI baseline: Kadence (free), UpdraftPlus, Wordfence, User Role Editor, Simple History.
-- Independent server backup / restore / rollback tooling and docs.
-- Security baseline, Apache/HTTPS templates, Russian operator docs.
-- Documentation of schedule extensibility, branding, and design system **without** implementing schedule logic or a full visual redesign.
-- Child-theme / branding readiness placeholders only.
-- Local validation and isolated restore drill (no production deploy).
-
-Out of scope:
-
-- Schedule business logic, conflict engines, calendar UI, Ulcine.
-- Full branded portal design and official emblem packs.
-- SaaS multi-tenancy / microservices.
-- Remote deployment and `git push` before audit.
+Implementation of the MVP table starts only after Phase 1.x infrastructure completion and assessment of ready-made plugins.
 
 ## Non-functional constraints
 
-- Shared server (~3.8 GiB RAM); container RAM budget about 1 GiB total (+ short-lived WP-CLI).
-- WordPress published only on `127.0.0.1:3030`.
-- MariaDB not published on the host.
-- Backups in `/var/backups/academy_dan/` only; not web-accessible; no secrets or unlicensed media in public Git.
-- System Apache2 reverse proxy + Let’s Encrypt already used by other sites; do not alter their configs.
+- Shared server (~3.8 GiB RAM); ~1 GiB steady container budget.
+- WordPress on `127.0.0.1:3030` only; MariaDB not published.
+- Backups in `/var/backups/academy_dan/`; no secrets or unlicensed media in public Git.
+- Do not modify other projects on the shared host.
