@@ -97,6 +97,13 @@ tests/phase10-local-last-run.txt
 .tmp-phase10-validate.sh
 .tmp-run-*.sh
 coverage/
+node_modules/
+package-lock.json
+/package.json
+tests/visual/node_modules/
+tests/visual/package-lock.json
+tmp_*.sh
+tmp_*.py
 
 # Local backup drills / temp artifacts
 .tmp-backups/

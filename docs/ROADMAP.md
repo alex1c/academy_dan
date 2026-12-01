@@ -25,22 +25,37 @@
 - Small P2/P3: dotenv reject list, offsite D6, failure log rc, mkdir lock EXIT cleanup.
 - Codex at `e8fd2dd` → **APPROVE WITH CONDITIONS** (all remaining P1 CLOSED). See `docs/PHASE_1_1_ACCEPTANCE.md`.
 
-## Phase 1.2.1 — GitHub publication (current)
+## Phase 1.2.1 — GitHub publication
 
 - Record Phase 1.1 acceptance + non-blocking P2 debt; push accepted `main` to GitHub.
-- **No** schedule MVP; **no** production SSH/deploy in this phase.
 - Exit: remote `main` matches accepted tree → **READY FOR SERVER DEPLOYMENT**.
 
-## Phase 1.1 — Controlled server deployment (next)
+## Phase 1.5 — Controlled server deployment (owner, 2026-12-01)
 
-- `/opt/academy_dan`, secrets, Compose, Apache, Certbot, access lock, systemd backups.
-- Production gates remain open until measured/configured on the host (Apache protect+ACME, Certbot, timers, offsite, WAF, admin 2FA, Updraft remotes, shared-host capacity).
-- Site labeled **demo/test** until branding approval.
+- Timeweb host: Compose, Apache, Certbot, Basic Auth, systemd backups, UpdraftPlus, Wordfence Learning Mode.
+- Owner evidence + isolated restore PASS — see `docs/PHASE_1_5_ACCEPTANCE.md`.
+- Repo closeout: drill volume cleanup fix, Apache templates = ACME/redirect on `:80` + gated proxy on `:443`.
+- **Status:** COMPLETE FOR DEVELOPMENT / PRODUCTION CONDITIONS REMAIN (offsite, 2FA, SMTP, IP behind proxy, post–Learning Mode WAF, etc.).
 
-## Phase 1.2 — WordPress hardening & baseline activation
+## Phase 1.6 — Portal design shell
 
-- Core + baseline plugins/theme; 2FA; dispatcher role; `ru_RU`; Moscow TZ; noindex on staging.
-- Provisional demo identity (no official emblem without approval).
+- Design system + `academy-dan-child` visual layer; home, news, announcements, contacts, schedule **demo UI** only.
+- No schedule engine / permanent schedule DB schema.
+- Kadence Free + Gutenberg; no Elementor / paid Pro.
+
+## Phase 1.6.1 — Portal visual refinement
+
+- Hero contrast fix, finder UI, equal schedule columns, 5/6-day fixtures with correct dates, mobile day switcher.
+- Public copy cleaned of technical roadmap wording; Hello world sample removed by seed.
+
+## Phase 1.6.2 — Final visual fixes (current)
+
+- Mobile hero compaction, short header title, contextual finder labels.
+- Confirmed live `/raspisanie/` serves the interactive demo (not the pre-1.6.1 static shell).
+
+### Deferred UX (do not implement yet)
+
+- Remember last selected group / teacher / room / schedule view for returning visitors (local preference or account setting).
 
 ## Phase 1.3 — Deferred WordPress tooling (optional)
 

@@ -64,26 +64,26 @@ WP-CLI install (Git Bash / WSL):
 4. `COMPOSE_PROJECT_DIR=/opt/academy_dan`; `BACKUP_ROOT=/var/backups/academy_dan`.
 5. `sudo mkdir -p /var/backups/academy_dan /var/www/certbot && sudo chmod 700 /var/backups/academy_dan`.
 
-### B. Apache protection **before** any public WordPress proxy (P1-07)
+### B. Apache: ACME on HTTP, WordPress only on HTTPS (P1-07)
 
-Access restriction must be active **before** the first public request can reach WordPress. Noindex is **not** access protection.
+Access restriction must gate **HTTPS** before the first public request can reach WordPress. HTTP serves ACME and redirects everything else to HTTPS — it does **not** proxy to WordPress. Noindex is **not** access protection.
+
+Confirmed production scheme (2026-12-01): see `deploy/apache/README.md` and `docs/PHASE_1_5_ACCEPTANCE.md`.
 
 1. Modules: `proxy proxy_http headers rewrite ssl auth_basic authz_core alias`.
 2. Install `deploy/apache/academy-dan-access-restriction.inc.example` → `/etc/apache2/sites-available/academy-dan-access-restriction.inc`.
 3. `sudo htpasswd -c /etc/apache2/htpasswd-academy-dan editor && sudo chmod 640 /etc/apache2/htpasswd-academy-dan`.
-4. Install `deploy/apache/node.forest-music.ru.conf` (Include restriction + ACME Alias + `ProxyPass` exclude for challenges).
+4. Install `deploy/apache/node.forest-music.ru.conf` (ACME Alias + HTTPS redirect only; **no** ProxyPass on `:80`).
 5. `a2ensite node.forest-music.ru`; `apache2ctl configtest`; `systemctl reload apache2`.
-6. **Do not** enable an unprotected proxy to `:3030`.
+6. **Do not** enable an unprotected proxy to `:3030` on either port.
 
-### C. Start application stack (still behind restriction)
+### C. Start application stack (loopback only until HTTPS is gated)
 
 ```bash
 cd /opt/academy_dan
 docker compose --env-file .env -f compose.yaml config
 docker compose --env-file .env -f compose.yaml up -d
 curl -I http://127.0.0.1:3030/
-# Public URL must challenge Basic Auth / IP allowlist — not open installer
-curl -I http://node.forest-music.ru/
 ```
 
 ### D. Certificate via webroot (ACME independent of WP)
@@ -92,7 +92,13 @@ curl -I http://node.forest-music.ru/
 sudo certbot certonly --webroot -w /var/www/certbot -d node.forest-music.ru
 ```
 
-Enable SSL vhost from `deploy/apache/node.forest-music.ru-le-ssl.conf.example` (same Include restriction). Reload Apache.
+Enable SSL vhost from `deploy/apache/node.forest-music.ru-le-ssl.conf.example` (Include restriction + ProxyPass + `X-Forwarded-Proto`). Reload Apache.
+
+```bash
+# Unauthenticated HTTPS must return 401 (Basic Auth)
+curl -I https://node.forest-music.ru/
+# ACME path on HTTP must remain reachable without auth (for renewals)
+```
 
 ### E. WordPress install (operators only, over protected HTTPS)
 

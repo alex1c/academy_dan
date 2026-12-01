@@ -2,9 +2,9 @@
 
 WordPress-based portal foundation for the Maritime Technical Academy named after Admiral D. N. Senyavin schedule site.
 
-Phase **1.1.1** corrective delivery: Docker Compose infrastructure, pinned WP-CLI baseline (Kadence + child theme + free plugins), host backup/DR with atomic sets and systemd timers, rollback playbooks, and Russian operator guides. Schedule business logic is deferred.
+Phase **1.5** server deployment is accepted for further development (`docs/PHASE_1_5_ACCEPTANCE.md`). Phase **1.6** adds the Kadence child-theme visual shell and demo schedule UI (no schedule engine yet).
 
-Production/test domain (future deploy): [https://node.forest-music.ru](https://node.forest-music.ru)
+Production/test domain: [https://node.forest-music.ru](https://node.forest-music.ru) (Basic Auth + noindex while in demo mode).
 
 ## Quick start (local, Windows)
 
@@ -26,9 +26,10 @@ Open [http://localhost:3030](http://localhost:3030), finish installer (own admin
 ```bash
 ./scripts/wp-baseline-install.sh
 ./scripts/wp-baseline-verify.sh
+./scripts/wp-portal-seed.sh
 ```
 
-Do **not** use `docker compose down -v` unless you intend to delete volumes.
+Open the home page and `/raspisanie/` to review the Phase 1.6 shell. Do **not** use `docker compose down -v` unless you intend to delete volumes.
 
 ## Image versions
 
@@ -68,5 +69,6 @@ Do **not** use `docker compose down -v` unless you intend to delete volumes.
 
 ## Status
 
-**Phase 1.1.1 — READY FOR CODEX RECHECK.**  
-No remote deploy and no `git push` until independent re-audit.
+**Phase 1.5 — COMPLETE FOR DEVELOPMENT / PRODUCTION CONDITIONS REMAIN.**  
+**Phase 1.6 — portal design shell on branch `feature/phase-1-6-portal-design`.**  
+Do not merge/push/deploy without an explicit owner decision. Schedule engine = Phase 2.

@@ -22,3 +22,5 @@ services:
     volumes:
       # Overlay server config with local debug-friendly extras.
       - ./config/wordpress/academy-wp-config.local.php:/usr/local/etc/wordpress/academy-wp-config.php:ro
+      # Live-edit child theme during Phase 1.6+ local design work.
+      - ./themes/academy-dan-child:/var/www/html/wp-content/themes/academy-dan-child

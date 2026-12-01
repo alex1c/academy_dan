@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Временный морской знак Academy Dan">
+  <rect width="64" height="64" rx="12" fill="#102C49"/>
+  <path d="M10 40c8-10 16-10 24 0s16 10 24 0" fill="none" stroke="#C5A367" stroke-width="3" stroke-linecap="round"/>
+  <path d="M10 46c8-10 16-10 24 0s16 10 24 0" fill="none" stroke="#F1F5F9" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+  <circle cx="32" cy="22" r="7" fill="#245681" stroke="#C5A367" stroke-width="2"/>
+  <path d="M32 12v4M32 28v4M22 22h4M38 22h4" stroke="#C5A367" stroke-width="2" stroke-linecap="round"/>
+</svg>

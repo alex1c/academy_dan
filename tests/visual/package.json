@@ -1,0 +1,11 @@
+{
+  "name": "academy-dan-visual",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "phase-1-6": "node phase-1-6-screenshots.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.1"
+  }
+}

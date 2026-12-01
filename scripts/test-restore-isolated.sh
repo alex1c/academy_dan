@@ -87,10 +87,24 @@ EOF
 # Use the Compose-safe env path load_env resolved (supports ACADEMY_ENV_FILE).
 COMPOSE_DRILL=(--env-file "${ACADEMY_COMPOSE_ENV_FILE:-.env}" -f compose.yaml -f "${OVERLAY}" -p "${PROJECT}")
 
+# Remove only volumes that belong to THIS drill (exact names). Never prune globally.
+remove_drill_volume_if_ours() {
+	local vol="$1"
+	[[ "${vol}" == "${PROJECT}_wp_data" || "${vol}" == "${PROJECT}_db_data" ]] || return 0
+	docker volume inspect "${vol}" >/dev/null 2>&1 || return 0
+	log "Removing leftover drill volume ${vol}"
+	docker volume rm "${vol}" >/dev/null 2>&1 || \
+		backup_log WARN "Could not remove drill volume ${vol} (may still be in use)"
+}
+
 cleanup() {
-	docker compose "${COMPOSE_DRILL[@]}" down -v >/dev/null 2>&1 || true
+	# Tear down Compose-owned resources for this project only.
+	docker compose "${COMPOSE_DRILL[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+	# File extract used to create WP_VOL via plain `docker run -v` before Compose
+	# owned it; `down -v` then skipped that volume. Always re-check exact names.
+	remove_drill_volume_if_ours "${WP_VOL}"
+	remove_drill_volume_if_ours "${DB_VOL}"
 	rm -f "${OVERLAY}"
-	# Only remove marker we created.
 	rm -f "${CREATED_MARKER}"
 }
 trap cleanup EXIT
@@ -119,6 +133,11 @@ COMPOSE_ARGS=(--env-file "${ACADEMY_COMPOSE_ENV_FILE:-.env}" -f compose.yaml -f 
 log "Restoring DB into drill volume only"
 db_exec mariadb -u root -e "DROP DATABASE IF EXISTS \`${MYSQL_DATABASE}\`; CREATE DATABASE \`${MYSQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%'; FLUSH PRIVILEGES;"
 gunzip -c "${DB_PATH}" | db_exec mariadb -u root "${MYSQL_DATABASE}"
+
+# Create WP volume under Compose ownership BEFORE any external `docker run -v`
+# (avoids orphan volumes that `compose down -v` will not delete).
+log "Ensuring Compose-owned WordPress volume ${WP_VOL}"
+docker compose "${COMPOSE_DRILL[@]}" create wordpress >/dev/null
 
 log "Restoring files into ${WP_VOL} via validated in-container extract"
 # Extract straight into the volume (no /tmp/out + cp) to cut peak disk/RAM use.

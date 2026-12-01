@@ -1,0 +1,71 @@
+{
+  "base": "http://localhost:3030",
+  "consoleErrors": [],
+  "overflows": [
+    {
+      "label": "home-desktop",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "overflowX": false
+    },
+    {
+      "label": "home-mobile",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false
+    },
+    {
+      "label": "schedule-6day",
+      "scrollWidth": 1366,
+      "clientWidth": 1366,
+      "overflowX": false
+    },
+    {
+      "label": "schedule-mobile",
+      "scrollWidth": 390,
+      "clientWidth": 390,
+      "overflowX": false
+    }
+  ],
+  "checks": [
+    {
+      "heroColor": {
+        "color": "rgb(255, 255, 255)",
+        "fill": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "colCheck": {
+        "widths": [
+          194,
+          194,
+          194,
+          194,
+          194,
+          194
+        ],
+        "equal": true,
+        "dayCount": 6
+      }
+    },
+    {
+      "five": {
+        "dayCount": 5,
+        "equal": true,
+        "range": "07.09.2026 – 11.09.2026"
+      }
+    },
+    {
+      "emptyText": "На данный момент опубликованных замен нет"
+    }
+  ],
+  "screenshots": [
+    "home-desktop-1366.png",
+    "home-mobile-390.png",
+    "schedule-desktop-6day.png",
+    "schedule-desktop-5day.png",
+    "schedule-unpublished.png",
+    "schedule-mobile-390.png",
+    "schedule-mobile-replace.png"
+  ]
+}

@@ -1,13 +1,18 @@
-# HTTPS vhost example AFTER certbot webroot issuance on THIS server.
-# Keep ACME on :80; protect WordPress on :443 the same way (P1-07).
+# HTTPS vhost — WordPress proxy + access restriction (P1-07).
+# Keep ACME on :80 (node.forest-music.ru.conf). Protect WordPress only on :443.
 # Access restriction MUST remain — noindex is not access control.
+#
+# Prerequisites (in addition to the HTTP vhost):
+#   a2enmod proxy proxy_http headers rewrite ssl auth_basic authz_core
+#   Install academy-dan-access-restriction.inc before enabling this site.
 
 <IfModule mod_ssl.c>
 <VirtualHost *:443>
 	ServerName node.forest-music.ru
 	ServerAdmin webmaster@localhost
 
-	# Same gate as HTTP — before any ProxyPass to WordPress.
+	# Fail-closed gate BEFORE any ProxyPass to WordPress.
+	# Missing include → apache2ctl configtest fails.
 	Include /etc/apache2/sites-available/academy-dan-access-restriction.inc
 
 	ProxyPreserveHost On
