@@ -1,0 +1,24 @@
+# Local development overrides for Windows / localhost.
+# Usage:
+#   docker compose --env-file .env -f compose.yaml -f compose.local.yaml up -d
+#
+# Keeps the same images, network, and named volumes pattern as production,
+# but relaxes HTTPS assumptions and points URLs at localhost.
+
+services:
+  wordpress:
+    environment:
+      WP_HOME: ${WP_HOME:-http://localhost:3030}
+      WP_SITEURL: ${WP_SITEURL:-http://localhost:3030}
+      WP_ENVIRONMENT_TYPE: ${WP_ENVIRONMENT_TYPE:-local}
+      WORDPRESS_DEBUG: ${WORDPRESS_DEBUG:-1}
+      ACADEMY_FORCE_SSL_ADMIN: "0"
+      # Swap in the local config file (mounted below).
+      WORDPRESS_CONFIG_EXTRA: |
+        require_once '/usr/local/etc/wordpress/academy-wp-config.php';
+    ports:
+      # Still loopback-only; Windows/macOS Docker Desktop maps this to localhost.
+      - "${WP_HOST_BIND:-127.0.0.1}:${WP_HOST_PORT:-3030}:80"
+    volumes:
+      # Overlay server config with local debug-friendly extras.
+      - ./config/wordpress/academy-wp-config.local.php:/usr/local/etc/wordpress/academy-wp-config.php:ro

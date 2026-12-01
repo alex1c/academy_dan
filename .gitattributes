@@ -1,0 +1,12 @@
+# Keep shell scripts and Compose/YAML with LF so Linux/server execution is reliable.
+*.sh text eol=lf
+*.bash text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+.env.example text eol=lf
+*.php text eol=lf
+*.conf text eol=lf
+*.inc text eol=lf
+*.example text eol=lf
+*.md text eol=lf
+*.ini text eol=lf

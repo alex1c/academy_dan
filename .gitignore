@@ -1,0 +1,96 @@
+# =============================================================================
+# Academy Dan — Git ignore rules
+# Public repository: never commit secrets, dumps, uploads, or personal data.
+# =============================================================================
+
+# ----- Secrets and environment -----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+*.crt
+!deploy/apache/**/*.example
+secrets/
+**/credentials*
+**/secrets.*
+
+# ----- Database dumps and backups -----
+# Keep only documentation placeholders under /backups; ignore payloads.
+/backups/**
+!/backups/.gitkeep
+!/backups/README.md
+*.sql
+*.sql.gz
+*.sql.xz
+*.dump
+*.dump.gz
+*.mdb
+*.sqlite
+*.sqlite3
+*.db
+
+# ----- WordPress runtime / uploads / caches -----
+# Do not vendor full WordPress core into Git (root-level directory only).
+/wordpress/
+!/wordpress/.gitkeep
+/wp-content/uploads/
+**/uploads/
+**/cache/
+**/upgrade/
+*.log
+debug.log
+
+# ----- Private keys / Certbot material (if ever copied locally) -----
+**/letsencrypt/
+**/live/
+**/archive/
+**/accounts/
+
+# ----- Local temporary / OS junk -----
+.tmp/
+.tmp-*
+.tmp*
+tmp/
+temp/
+*.tmp
+*.temp
+.env.smoke
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# ----- IDE / editor -----
+.idea/
+.vscode/
+*.code-workspace
+.cursor/
+!.cursor/rules/
+
+# ----- Personal / PII datasets (teachers, students, schedules) -----
+**/personal/
+**/pii/
+**/teachers*.csv
+**/students*.csv
+**/schedule*.xlsx
+**/расписание*
+**/персональн*
+
+# ----- Docker local overrides with secrets -----
+compose.override.yaml
+docker-compose.override.yml
+
+# ----- Test artifacts -----
+tests/output/
+tests/artifacts/
+coverage/

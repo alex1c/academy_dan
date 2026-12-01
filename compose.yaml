@@ -1,0 +1,125 @@
+# Academy Dan — production/test Compose stack (server-oriented defaults).
+# Bind WordPress only to loopback so the host Apache reverse proxy is the sole entrypoint.
+# Do NOT use `docker compose down -v` in routine updates — volumes hold persistent data.
+
+name: academy_dan
+
+services:
+  db:
+    image: mariadb:12.3.4
+    container_name: academy_dan_db
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${MYSQL_DATABASE}
+      MARIADB_USER: ${MYSQL_USER}
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      # Keep InnoDB buffer modest for a shared 3.8 GiB host (~70 rooms / schedule CMS).
+      MARIADB_AUTO_UPGRADE: "1"
+      TZ: Europe/Moscow
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=192M
+      - --max-connections=50
+      - --table-open-cache=200
+      - --tmp-table-size=32M
+      - --max-heap-table-size=32M
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - academy_dan_net
+    # MariaDB must stay internal — never publish 3306 on the host.
+    expose:
+      - "3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    # ~384 MiB cap: buffer pool 192M + OS/MariaDB overhead headroom on shared VM.
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 384M
+        reservations:
+          cpus: "0.10"
+          memory: 128M
+    security_opt:
+      - no-new-privileges:true
+    read_only: false
+    # Explicitly deny privileged mode and Docker socket (do not add either).
+    privileged: false
+
+  wordpress:
+    image: wordpress:7.1.5-php8.3-apache
+    container_name: academy_dan_wordpress
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # Host Apache proxies to this loopback binding only.
+      - "${WP_HOST_BIND:-127.0.0.1}:${WP_HOST_PORT:-3030}:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_TABLE_PREFIX: ${WORDPRESS_TABLE_PREFIX:-wp_}
+      WORDPRESS_DEBUG: ${WORDPRESS_DEBUG:-0}
+      WP_HOME: ${WP_HOME}
+      WP_SITEURL: ${WP_SITEURL}
+      WP_ENVIRONMENT_TYPE: ${WP_ENVIRONMENT_TYPE:-staging}
+      ACADEMY_FORCE_SSL_ADMIN: ${ACADEMY_FORCE_SSL_ADMIN:-1}
+      TZ: Europe/Moscow
+      # Include bind-mounted PHP so Compose never interpolates PHP `$` variables.
+      WORDPRESS_CONFIG_EXTRA: |
+        require_once '/usr/local/etc/wordpress/academy-wp-config.php';
+    volumes:
+      - wp_data:/var/www/html
+      # Must-use bootstrap (locale helpers, noindex defaults). Read-only mount.
+      - ./config/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ./config/wordpress/php/uploads.ini:/usr/local/etc/php/conf.d/zz-academy-uploads.ini:ro
+      - ./config/wordpress/academy-wp-config.php:/usr/local/etc/wordpress/academy-wp-config.php:ro
+    networks:
+      - academy_dan_net
+    healthcheck:
+      # Official image may lack curl; probe Apache via PHP without `$` (Compose-safe).
+      test:
+        [
+          "CMD",
+          "php",
+          "-r",
+          "exit(@fsockopen('127.0.0.1',80)?0:1);"
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    # ~512 MiB for Apache+PHP under light editorial load on shared host.
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+        reservations:
+          cpus: "0.15"
+          memory: 128M
+    security_opt:
+      - no-new-privileges:true
+    privileged: false
+
+networks:
+  academy_dan_net:
+    name: academy_dan_net
+    driver: bridge
+    # Isolated project network; do not attach other stacks here.
+
+volumes:
+  wp_data:
+    name: academy_dan_wp_data
+  db_data:
+    name: academy_dan_db_data
