@@ -57,7 +57,7 @@ $entities = academy_dan_demo_entities();
 						<?php esc_html_e('К расписанию', 'academy-dan-child'); ?>
 					</button>
 				</div>
-				<p class="ad-finder__hint"><?php esc_html_e('Список объектов демонстрационный.', 'academy-dan-child'); ?></p>
+				<p class="ad-finder__hint"><?php esc_html_e('Список демонстрационный.', 'academy-dan-child'); ?></p>
 			</form>
 		</div>
 	</div>
