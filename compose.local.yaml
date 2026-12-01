@@ -6,6 +6,11 @@
 # but relaxes HTTPS assumptions and points URLs at localhost.
 
 services:
+  wpcli:
+    volumes:
+      # Same live plugin mount as wordpress (seed / activate via WP-CLI).
+      - ./plugins/academy-dan-schedule:/var/www/html/wp-content/plugins/academy-dan-schedule
+
   wordpress:
     environment:
       WP_HOME: ${WP_HOME:-http://localhost:3030}
@@ -24,3 +29,5 @@ services:
       - ./config/wordpress/academy-wp-config.local.php:/usr/local/etc/wordpress/academy-wp-config.php:ro
       # Live-edit child theme during Phase 1.6+ local design work.
       - ./themes/academy-dan-child:/var/www/html/wp-content/themes/academy-dan-child
+      # Live-edit schedule engine plugin during Phase 2+ local work.
+      - ./plugins/academy-dan-schedule:/var/www/html/wp-content/plugins/academy-dan-schedule

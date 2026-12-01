@@ -1,0 +1,31 @@
+.ads-wrap{max-width:100%}
+.ads-app{margin-top:1rem}
+.ads-toolbar{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin-bottom:1rem}
+.ads-toolbar label{display:flex;flex-direction:column;gap:.25rem;font-size:12px}
+.ads-status{padding:.5rem .75rem;border-left:4px solid #2271b1;background:#f0f6fc;margin:.5rem 0}
+.ads-status.is-warn{border-color:#dba617;background:#fcf9e8}
+.ads-status.is-error{border-color:#d63638;background:#fcf0f1}
+.ads-status.is-ok{border-color:#00a32a;background:#edfaef}
+.ads-matrix-wrap{overflow:auto;max-height:70vh;border:1px solid #c3c4c7;background:#fff}
+.ads-matrix{border-collapse:separate;border-spacing:0;min-width:100%;font-size:12px}
+.ads-matrix th,.ads-matrix td{border:1px solid #dcdcde;padding:.35rem;vertical-align:top;min-width:110px}
+.ads-matrix thead th{position:sticky;top:0;background:#1d2327;color:#fff;z-index:2}
+.ads-matrix tbody th{position:sticky;left:0;background:#f6f7f7;z-index:1;text-align:left;min-width:140px}
+.ads-cell{cursor:pointer;min-height:3.2rem}
+.ads-cell:hover{outline:2px solid #2271b1;outline-offset:-2px}
+.ads-cell__title{font-weight:600}
+.ads-cell__meta{color:#50575e;font-size:11px}
+.ads-cell.is-empty{background:#fafafa}
+.ads-cell.is-cancel{background:#fcf0f1;text-decoration:line-through}
+.ads-drawer{position:fixed;top:32px;right:0;width:360px;max-width:100%;height:calc(100% - 32px);background:#fff;border-left:1px solid #c3c4c7;box-shadow:-8px 0 24px rgba(0,0,0,.08);z-index:100000;padding:1rem;overflow:auto}
+.ads-drawer h2{margin-top:0}
+.ads-drawer label{display:block;margin:.5rem 0;font-size:13px}
+.ads-drawer input,.ads-drawer select,.ads-drawer textarea{width:100%}
+.ads-drawer__actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
+.ads-table{width:100%;border-collapse:collapse;background:#fff}
+.ads-table th,.ads-table td{border:1px solid #dcdcde;padding:.4rem .5rem;text-align:left}
+.ads-inline-form{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0;align-items:end}
+.ads-inline-form label{display:flex;flex-direction:column;gap:.25rem;font-size:12px}
+.ads-muted{color:#646970}
+.ads-day-tabs{display:flex;gap:.25rem;flex-wrap:wrap}
+.ads-day-tabs button[aria-selected="true"]{background:#2271b1;color:#fff;border-color:#2271b1}

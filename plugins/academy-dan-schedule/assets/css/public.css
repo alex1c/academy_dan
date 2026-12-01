@@ -1,0 +1,3 @@
+/* Fallback public styles if theme schedule CSS is unavailable. */
+.ads-public-fallback .ad-schedule{font-family:Georgia,"Times New Roman",serif}
+.ads-public-fallback .ad-loading{padding:1rem;color:#555}
