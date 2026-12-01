@@ -11,12 +11,12 @@ if (!defined('ABSPATH')) {
 
 $entities = academy_dan_demo_entities();
 ?>
-<section class="ad-section" aria-labelledby="ad-quick-title">
+<section class="ad-section ad-section--finder" aria-labelledby="ad-quick-title">
 	<div class="ad-shell">
 		<div class="ad-section__head">
 			<div>
 				<h2 id="ad-quick-title"><?php esc_html_e('Найти расписание', 'academy-dan-child'); ?></h2>
-				<p><?php esc_html_e('Выберите тип и объект — откроется демонстрационное расписание.', 'academy-dan-child'); ?></p>
+				<p><?php esc_html_e('Выберите тип и нужную запись — откроется демонстрационное расписание.', 'academy-dan-child'); ?></p>
 			</div>
 		</div>
 
@@ -50,7 +50,7 @@ $entities = academy_dan_demo_entities();
 			<form action="<?php echo esc_url(home_url('/raspisanie/')); ?>" method="get">
 				<div class="ad-finder__row ad-finder__row--controls">
 					<label>
-						<span class="ad-finder__label"><?php esc_html_e('Объект', 'academy-dan-child'); ?></span>
+						<span class="ad-finder__label" data-ad-entity-label><?php esc_html_e('Учебная группа', 'academy-dan-child'); ?></span>
 						<select class="ad-select" name="entity" data-ad-finder-select required></select>
 					</label>
 					<button type="submit" class="ad-btn ad-btn--primary ad-btn--block">

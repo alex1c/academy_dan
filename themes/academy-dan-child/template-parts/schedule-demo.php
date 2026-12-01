@@ -31,7 +31,7 @@ $payload = academy_dan_demo_schedule_payload();
 			</div>
 
 			<label>
-				<span class="ad-finder__label"><?php esc_html_e('Объект', 'academy-dan-child'); ?></span>
+				<span class="ad-finder__label" data-ad-entity-label><?php esc_html_e('Учебная группа', 'academy-dan-child'); ?></span>
 				<select class="ad-select" data-ad-entity-select></select>
 			</label>
 

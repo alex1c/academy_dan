@@ -1,0 +1,30 @@
+{
+  "base": "http://localhost:3030",
+  "checks": [
+    {
+      "schedule": {
+        "hasData": true,
+        "hasToday": true,
+        "hasPhase2": false,
+        "dayCount": 6,
+        "equalCols": true,
+        "range": "30.11.2026 – 05.12.2026",
+        "label": "Учебная группа"
+      }
+    },
+    {
+      "home": {
+        "markDisplay": "none",
+        "shortText": "СПб МТА",
+        "shortVisible": true,
+        "fullVisible": false,
+        "finderLabel": "Учебная группа"
+      }
+    }
+  ],
+  "screenshots": [
+    "schedule-desktop-1366.png",
+    "home-mobile-390.png",
+    "home-desktop-1366.png"
+  ]
+}

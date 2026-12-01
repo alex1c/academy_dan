@@ -98,8 +98,14 @@ body.academy-dan-portal .ad-hero .ad-hero__title {
 	line-height: 1.25;
 	color: #ffffff;
 	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+}
+
+.ad-brand__title--full {
+	display: none;
+}
+
+.ad-brand__title--short {
+	display: inline;
 }
 
 .ad-brand__tag {
@@ -185,14 +191,14 @@ body.academy-dan-portal .ad-hero .ad-hero__title {
 	overflow: hidden;
 	background: linear-gradient(160deg, #0d243d 0%, #102c49 55%, #1a4468 100%);
 	color: #ffffff;
-	padding: var(--ad-space-5) 0 var(--ad-space-6);
+	padding: var(--ad-space-4) 0 var(--ad-space-5);
 }
 
 .ad-hero__inner {
 	position: relative;
 	z-index: 1;
 	display: grid;
-	gap: var(--ad-space-4);
+	gap: var(--ad-space-3);
 	align-items: center;
 }
 
@@ -201,15 +207,15 @@ body.academy-dan-portal .ad-hero .ad-hero__title {
 	align-items: center;
 	flex-wrap: wrap;
 	gap: var(--ad-space-2);
-	margin: 0 0 var(--ad-space-3);
+	margin: 0 0 var(--ad-space-2);
 	font-size: var(--ad-fs-small);
 	color: rgba(255, 255, 255, 0.9);
 }
 
 .ad-hero__title {
-	margin: 0 0 var(--ad-space-3);
+	margin: 0 0 var(--ad-space-2);
 	font-family: var(--ad-font-display);
-	font-size: clamp(1.75rem, 5vw, 2.5rem);
+	font-size: clamp(1.55rem, 5vw, 2.5rem);
 	font-weight: 600;
 	line-height: 1.15;
 	max-width: 16ch;
@@ -217,27 +223,28 @@ body.academy-dan-portal .ad-hero .ad-hero__title {
 }
 
 .ad-hero__lede {
-	margin: 0 0 var(--ad-space-4);
+	margin: 0 0 var(--ad-space-3);
 	max-width: 36rem;
 	color: rgba(255, 255, 255, 0.9);
-	font-size: 1.05rem;
+	font-size: 1rem;
 }
 
 .ad-hero__actions {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--ad-space-3);
+	gap: var(--ad-space-2);
 }
 
 .ad-hero__mark {
-	width: min(100%, 10.5rem);
-	height: auto;
-	opacity: 0.95;
-	justify-self: start;
+	display: none;
 }
 
 .ad-section {
-	padding: var(--ad-space-6) 0;
+	padding: var(--ad-space-5) 0;
+}
+
+.ad-section--finder {
+	padding-top: var(--ad-space-4);
 }
 
 .ad-section--muted {
@@ -481,6 +488,14 @@ body.academy-dan-portal .ad-hero .ad-hero__title {
 }
 
 @media (min-width: 768px) {
+	.ad-brand__title--full {
+		display: inline;
+	}
+
+	.ad-brand__title--short {
+		display: none;
+	}
+
 	.ad-site-nav {
 		display: block;
 		flex: 1 1 auto;
@@ -502,11 +517,23 @@ body.academy-dan-portal .ad-hero .ad-hero__title {
 
 	.ad-hero__inner {
 		grid-template-columns: 1.35fr 0.65fr;
+		gap: var(--ad-space-4);
 	}
 
 	.ad-hero__mark {
+		display: block;
 		justify-self: end;
 		width: min(100%, 12rem);
+		height: auto;
+		opacity: 0.95;
+	}
+
+	.ad-section {
+		padding: var(--ad-space-6) 0;
+	}
+
+	.ad-section--finder {
+		padding-top: var(--ad-space-5);
 	}
 
 	.ad-finder__row--controls {

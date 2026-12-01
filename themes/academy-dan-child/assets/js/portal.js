@@ -62,6 +62,23 @@
 		})
 	}
 
+	function entityLabelFor(mode) {
+		if (mode === 'teachers') {
+			return 'Преподаватель'
+		}
+		if (mode === 'rooms') {
+			return 'Кабинет'
+		}
+		return 'Учебная группа'
+	}
+
+	function setEntityLabel(root, mode) {
+		var label = root.querySelector('[data-ad-entity-label]')
+		if (label) {
+			label.textContent = entityLabelFor(mode)
+		}
+	}
+
 	function initHomeFinder() {
 		var root = document.querySelector('[data-ad-finder]')
 		if (!root) {
@@ -95,6 +112,7 @@
 				tab.classList.toggle('is-active', on)
 			})
 			root.setAttribute('data-mode', mode)
+			setEntityLabel(root, mode)
 			fillSelect(mode)
 		}
 
@@ -374,6 +392,7 @@
 		tabs.forEach(function (tab) {
 			tab.addEventListener('click', function () {
 				state.view = tab.getAttribute('data-ad-schedule-tab')
+				setEntityLabel(root, state.view)
 				fillSelect()
 				state.entity = select.value
 				render()
@@ -403,6 +422,7 @@
 			})
 		})
 
+		setEntityLabel(root, state.view)
 		syncTodayDay(currentWeek())
 		render()
 	}

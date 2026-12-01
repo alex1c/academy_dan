@@ -31,7 +31,8 @@ $brand = academy_dan_branding();
 				</a>
 			<?php endif; ?>
 			<a class="ad-brand__text" href="<?php echo esc_url(home_url('/')); ?>">
-				<span class="ad-brand__title"><?php echo esc_html($brand['org_short']); ?></span>
+				<span class="ad-brand__title ad-brand__title--full"><?php echo esc_html($brand['org_short']); ?></span>
+				<span class="ad-brand__title ad-brand__title--short"><?php echo esc_html($brand['org_short_mobile']); ?></span>
 				<span class="ad-brand__tag"><?php echo esc_html($brand['portal_name']); ?></span>
 			</a>
 		</div>
