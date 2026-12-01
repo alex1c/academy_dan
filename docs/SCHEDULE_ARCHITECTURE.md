@@ -1,8 +1,7 @@
-# Schedule engine — architecture (Phase 2)
+# Schedule engine — architecture (Phase 2+)
 
 **Branch:** `feature/schedule-engine`  
-**Date:** 2026-12-01  
-**Status:** READY FOR CODEX ARCHITECTURE REVIEW (implementation not started)  
+**Status:** APPROVED WITH P1 CORRECTIONS (Codex) — contracts below are binding for implementation  
 **Decision:** custom WordPress plugin `academy-dan-schedule` (GPL-compatible), theme-independent
 
 ---
@@ -11,12 +10,12 @@
 
 | Solution | Fit | Verdict |
 |----------|-----|---------|
-| **Ulcine Timetable** | Studio/term class grids (dance/yoga), booking links; not academic groups/week drafts/replacements/conflicts | Reject — wrong domain |
-| **Papex University Schedule** | Groups/teachers/rooms + dated lessons, monthly calendar, XLSX; little evidence of draft→publish, atomic versions, operational replacements, group×period day matrix for dispatchers | Reject as core — would require fork/rebuild of integrity model |
-| **WPSchoolPress** | Full school SIS (students, fees, exams…); timetable is a side feature; heavy surface vs our ops portal | Reject — excess scope / coupling |
-| **FET** | Strong auto-generator (desktop, AGPL); not a WP runtime; auto-gen is deferred | Defer — optional offline import later, not MVP runtime |
+| **Ulcine Timetable** | Studio/term class grids; not academic groups/week drafts/replacements/conflicts | Reject — wrong domain |
+| **Papex University Schedule** | Groups/teachers/rooms + dated lessons; weak draft→publish / versions / dispatcher matrix | Reject as core |
+| **WPSchoolPress** | Full SIS; timetable is a side feature | Reject — excess scope |
+| **FET** | Offline auto-generator (AGPL); auto-gen deferred | Defer — not MVP runtime |
 
-**Chosen approach:** own compact plugin. Ready-made options do not shorten time to *our* MVP (conflicts, publish atomicity, versions, replacements, dispatcher day matrix) without architectural lock-in. Custom keeps the already-accepted public UI and WP roles.
+**Chosen approach:** own compact plugin. Ready-mades do not shorten time to our MVP without lock-in.
 
 ---
 
@@ -28,162 +27,213 @@
 
 ## 3. Plugin boundary
 
-- Path: `plugins/academy-dan-schedule/` (Git) → WP plugins dir on install.
+- Path: `plugins/academy-dan-schedule/` → WP plugins dir (local Compose bind-mount).
 - **No** dependency on Kadence or child-theme PHP.
-- Public page keeps portal chrome; plugin exposes REST/shortcode/block + replaces demo fixtures when published data exists.
-- Tables prefixed `{wpdb->prefix}ads_` (academy-dan-schedule).
+- Public UI: plugin shortcode/renderer + DTO; theme may style only.
+- Tables: `{wpdb->prefix}ads_*`, InnoDB, utf8mb4.
+- Deactivation does **not** drop tables/data.
 
 ---
 
-## 4. Data model
+## 4. Data model (P1-corrected)
 
-### 4.1 Tables (MariaDB / InnoDB / utf8mb4)
+### 4.1 Week as unique publication unit (P1-2)
+
+`ads_weeks` — one row per `(calendar_id, week_start)`:
+
+| Column | Notes |
+|--------|--------|
+| id | PK |
+| calendar_id | FK |
+| week_start | DATE, **always Monday** |
+| period_set_id | One time grid for the week |
+| published_version_id | Pointer to current published version (nullable) |
+| draft_version_id | Current editable draft (nullable) |
+| created_at / updated_at | |
+
+- **Unique:** `(calendar_id, week_start)`.
+- Building is a property of **rooms**, not of the week key. One academy-wide publication per calendar week.
+- Week row exists **before** first publish and is locked (`SELECT … FOR UPDATE`) for concurrent ops.
+
+### 4.2 Versions (P1-1, P1-3, P1-4)
+
+`ads_schedule_versions`:
+
+| Column | Notes |
+|--------|--------|
+| id | PK |
+| week_id | FK → ads_weeks |
+| status | `draft` \| `published` \| `archived` |
+| revision | Optimistic concurrency counter (drafts); bumped on every mutating write |
+| based_on_version_id | Parent version (copy/restore/replacement lineage) |
+| source_published_version_id | Published version this draft was forked from; must match `weeks.published_version_id` at publish time or reject |
+| operation_type | `create` \| `edit` \| `publish` \| `replacement` \| `restore` \| `copy` |
+| operation_note | Free text (e.g. replacement reason) |
+| snapshot_json | **Required** when status=`published`: immutable display + integrity payload |
+| published_at / published_by | Set on publish/replacement |
+| created_at / updated_at / created_by | |
+
+**Immutable snapshot (P1-1)** must include for every lesson and applied calendar context:
+
+- Directory **IDs** (group, subject, teacher, room, building, period).
+- Display names: group, subject, teacher, room code/name, building name (if any).
+- Lesson date, day_index, pair_no, start_time, end_time.
+- Lesson status; replacement/operation metadata applied in that version.
+- Calendar parameters used (days_count / working days / exceptions affecting the week).
+
+Public pages and history **read only from `snapshot_json`**, never by re-joining live directories. Renaming a room/teacher must not change past publications. No per-directory versioning.
+
+### 4.3 Lessons (mutable only on drafts)
+
+`ads_lessons` — rows for draft (and copied into new versions on publish/replacement):
+
+| Column | Notes |
+|--------|--------|
+| id | PK |
+| version_id | FK |
+| day_index | 0=Mon … |
+| period_id | Must belong to week’s `period_set_id` |
+| group_id / subject_id / teacher_id / room_id | FKs |
+| status | `planned` \| `cancelled` |
+| note | |
+
+Unique: `(version_id, day_index, period_id, group_id)`.
+
+Published versions keep lesson rows as a structured copy for conflict checks on the next replacement; **display** still comes from snapshot.
+
+### 4.4 Directories & calendar
 
 | Table | Purpose |
 |-------|---------|
-| `ads_buildings` | id, code, name, is_active, sort |
-| `ads_rooms` | id, building_id, code, name, room_type (nullable), capacity (nullable), is_active |
-| `ads_teachers` | id, code, full_name, is_active |
-| `ads_groups` | id, code, name, headcount (nullable), is_active |
-| `ads_subjects` | id, code, name, is_active |
-| `ads_subject_rooms` | subject_id, room_id, constraint_type ENUM('required','preferred') |
-| `ads_period_sets` | id, name, is_default |
-| `ads_periods` | id, period_set_id, pair_no, start_time, end_time |
-| `ads_calendars` | id, name, timezone default Europe/Moscow |
-| `ads_calendar_weeks` | id, calendar_id, week_start DATE (Mon), days_count TINYINT (5|6), week_kind ENUM('normal','odd','even') default normal, note |
-| `ads_calendar_exceptions` | id, calendar_id, day DATE, kind ENUM('holiday','transfer','no_lessons'), note |
-| `ads_schedule_versions` | id, calendar_id, week_start DATE, building_id (nullable=all/single), status ENUM('draft','published','archived'), title, based_on_version_id, published_at, published_by, created_at, updated_at |
-| `ads_lessons` | id, version_id, day_index TINYINT (0=Mon…), period_id, group_id, subject_id, teacher_id, room_id, status ENUM('planned','cancelled','practice'), note |
-| `ads_replacements` | id, published_version_id, lesson_id (nullable), effective_date DATE, pair_no, group_id, change_type ENUM('teacher','room','cancel','other'), old_teacher_id, new_teacher_id, old_room_id, new_room_id, subject_id, note, created_by, created_at, is_published |
-| `ads_audit_log` | id, actor_id, action, entity_type, entity_id, payload JSON, created_at |
+| `ads_buildings` | code, name, is_active, sort |
+| `ads_rooms` | building_id, code, name, is_active |
+| `ads_teachers` | code, full_name, is_active |
+| `ads_groups` | code, name, is_active |
+| `ads_subjects` | code, name, is_active |
+| `ads_subject_rooms` | subject_id, room_id, constraint_type `required`\|`preferred` |
+| `ads_period_sets` | name, is_default |
+| `ads_periods` | period_set_id, pair_no, start_time, end_time — start < end; no overlap within set |
+| `ads_calendars` | name, timezone (WP timezone by default; not hard-coded academy rules in core) |
+| `ads_calendar_rules` | month (1–12) or range → default `days_count` (demo: Sep/May=5, other academic months=6) |
+| `ads_calendar_exceptions` | day, kind `holiday`\|`no_lessons`\|`transfer`, note |
+| `ads_availability` | entity_type `teacher`\|`room`, entity_id, date (or weekday), start_time, end_time, kind `unavailable` |
+| `ads_change_log` | version_id, actor_id, operation_type, lesson_key, before_json, after_json, reason, created_at |
+| `ads_audit_log` | actor_id, action, entity_type, entity_id, payload JSON, created_at |
 
-### 4.2 Indexes & integrity
+### 4.5 Indexes & integrity
 
-- Unique: `rooms(building_id, code)`, `groups(code)`, `teachers(code)`, `subjects(code)`, `periods(period_set_id, pair_no)`, `schedule_versions(calendar_id, week_start, building_id, status)` **only for at most one published** via partial uniqueness strategy: unique `(calendar_id, week_start, building_id)` WHERE status='published' — if MariaDB version lacks filtered unique, enforce in transaction + unique on `(calendar_id, week_start, building_id, published_slot)` with published_slot=1 for published else NULL/version id.
-- Practical MVP: unique key `uq_pub_week (calendar_id, week_start, building_id, is_published_flag)` where `is_published_flag` TINYINT NULL, set `1` only on published row.
-- Lesson uniqueness draft: unique `(version_id, day_index, period_id, group_id)` (one lesson per group/slot).
-- FKs ON DELETE RESTRICT for referenced dictionaries while lessons/replacements exist; soft-deactivate via `is_active=0`.
-- Indexes for conflict scans: `(version_id, day_index, period_id, teacher_id)`, `(…, room_id)`, `(…, group_id)`.
+- Unique weeks `(calendar_id, week_start)`.
+- Unique periods `(period_set_id, pair_no)`.
+- Unique rooms `(building_id, code)`; groups/teachers/subjects `code`.
+- Lesson uniqueness as above.
+- Conflict scan indexes: `(version_id, day_index, teacher_id)`, `(…, room_id)`, `(…, group_id)`, plus period join for interval checks.
+- FK ON DELETE RESTRICT; soft-deactivate directories (`is_active=0`).
 
-### 4.3 Migrations
+### 4.6 Migrations
 
-- `dbDelta` / versioned migrator on `plugins_loaded` (`ADS_DB_VERSION`).
-- No destructive drops without explicit upgrade path.
-
-### 4.4 Deleting reference data
-
-- Hard delete blocked if referenced by any lesson or replacement.
-- Dispatcher may deactivate (`is_active=0`); hidden from new picks, kept for history.
+- Versioned migrator (`ADS_DB_VERSION` option); schema version updated **only after** successful migration.
+- Check every SQL result; fail closed.
 
 ---
 
-## 5. Conflicts (server-side only authoritative)
+## 5. Concurrency protocol (P1-3)
 
-On save lesson / publish / publish replacement, reject (HTTP 409 + structured errors) if:
+All schedule mutations (edit lesson, save draft batch, publish, replacement, copy, restore→draft):
 
-1. Same teacher, same day+period, two active lessons in version (or replacement making that true).
-2. Same group, same day+period, two active lessons.
-3. Same room, same day+period, two active lessons.
-4. Teacher marked unavailable for that slot (when availability table added — stub interface in MVP, empty = all free).
-5. Subject has `required` room set and chosen room not in that set.
+1. `START TRANSACTION`
+2. `SELECT … FROM ads_weeks WHERE id=? FOR UPDATE` (multi-week: lock by ascending `week_id`)
+3. Verify expected `revision` (and version status); mismatch → **HTTP 409**, rollback, Russian message to refresh
+4. Server validation
+5. Conflict checks
+6. Write changes
+7. Bump `revision` on the draft version (and any protocol fields)
+8. `COMMIT` — on any error `ROLLBACK`; previous published pointer untouched
 
-Cancelled lessons do not occupy resources. Practice may optionally ignore room conflicts via flag later; MVP: practice still occupies group+teacher unless room null allowed.
-
-Client JS may preview; **server always re-validates**.
-
----
-
-## 6. Draft, publish, versions
-
-- Editing only on `status=draft` versions (or clone-to-draft).
-- **Publish** (single transaction):
-  1. Lock week rows.
-  2. Validate all lessons.
-  3. Archive previous published for same week key (`status=archived`, clear published flag).
-  4. Set draft → published, set `published_at`/`published_by`.
-  5. Write audit + immutable snapshot optional: JSON blob column `snapshot` on version at publish time for fast restore.
-- **Restore:** create new draft from archived/published snapshot or `based_on_version_id` copy of lessons.
-- **Copy week:** new draft; shift `week_start`; copy lessons; re-run conflicts.
-
-Replacements attach to **published** week and are themselves draft/published for public visibility (MVP: publish replacement immediately with capability check, still transactional).
+No long-lived user locks. Optimistic concurrency via draft `revision`.
 
 ---
 
-## 7. Capabilities & admin security
+## 6. Publish & replacements (P1-4)
 
-| Cap | Who |
-|-----|-----|
-| `ads_manage_directories` | administrator |
-| `ads_edit_schedule` | administrator, dispatcher |
-| `ads_publish_schedule` | administrator, dispatcher (configurable; default both) |
-| `ads_manage_replacements` | administrator, dispatcher |
-| `ads_view_schedule_admin` | administrator, dispatcher |
+**Publish draft:**
 
-- Register caps on activate; map to existing `dispatcher` role from baseline.
-- All mutating admin/REST: `current_user_can` + nonce / REST permission callbacks.
-- No public write endpoints.
-- Rate-limit not required for MVP; rely on WP auth.
+1. Lock week; verify draft `revision` and `source_published_version_id == weeks.published_version_id` (or both null).
+2. If stale → 409: offer “create new draft from current publication” (no auto-merge in MVP).
+3. Validate + conflicts (blocking).
+4. Build immutable `snapshot_json`.
+5. Archive previous published (`status=archived`); set new version `published`; update `weeks.published_version_id`; clear or detach draft pointer; write change/audit log.
+6. Atomic — no mixed old/new public state.
 
----
+**Operational replacement:** creates a **new immutable published version** from the current published effective lessons (inherit prior replacements). Supports teacher / room / subject / cancel. Conflicts checked on resulting set. Failures leave previous publication intact. History via `ads_change_log` + version `operation_type=replacement`.
 
-## 8. Public read API
-
-- REST namespace `academy-dan/v1`:
-  - `GET /weeks/{week_start}` → published lessons + replacements for group/teacher/room filters.
-  - `GET /directories` → active groups/teachers/rooms (read-only codes/names).
-- Shortcode / block feeds the existing `/raspisanie/` template; if no published data → keep empty/demo notice (no fake academy data as “real”).
+**Restore:** always creates a **new draft** from historical snapshot; never mutates archived/published rows.
 
 ---
 
-## 9. Editor UX (dispatcher MVP)
+## 7. Conflicts (server authoritative)
 
-**Primary view:** for selected **week + day**, matrix **rows = periods**, **columns = groups** (or filter subset). Cell = subject / teacher / room chips; click opens compact popover (not a full WP post screen).
+Blocking:
 
-Secondary: teacher-day and room-day views (read/edit same lessons).
+1. Teacher two active lessons with overlapping `[start,end)` same calendar day.
+2. Group two active lessons overlapping intervals.
+3. Room two active lessons overlapping intervals.
+4. Teacher/room availability violation.
+5. Subject `required` room constraint violated.
+6. Lesson on non-teaching day (calendar / exception).
+7. Period not in week’s period set; invalid/overlapping period definitions on write.
 
-Toolbar: week nav, day tabs (5/6 from calendar week), save draft, validate, publish, copy to next week, open replacements.
+Cancelled lessons do not occupy resources. Preferred room → warning only, not publish block.
 
-Must work for non-developers; Russian UI labels.
-
-Admin pages: thin WP menu “Расписание” with Directories | Weeks | Replacements | Settings — matrix is a custom app page (wp-admin + REST), not dozens of CPT forms.
-
----
-
-## 10. Integration with visual shell
-
-- Child theme schedule page switches data source from demo JSON to REST when plugin active + published week exists.
-- Keep CSS classes (`ad-schedule`, lesson cards, week table) stable; plugin returns DTO matching current public shape.
-- Theme never owns writes.
+Interval model: half-open `[start, end)`.
 
 ---
 
-## 11. MVP build plan (implementation order after architecture APPROVE)
+## 8. Capabilities
 
-1. Plugin skeleton, caps, DB migrator, empty admin menu.
-2. CRUD directories (building, rooms, teachers, groups, subjects, subject_rooms, periods).
-3. Calendar week rows (manual create weeks; 5/6 `days_count`).
-4. Draft version + lesson write API + conflict service.
-5. Admin day matrix editor (groups × periods).
-6. Publish / archive / copy-week.
-7. Public REST + wire `/raspisanie/`.
-8. Replacements MVP (teacher/room/cancel) on published week.
-9. Smoke tests (PHPUnit or wp-cli scripted) for conflicts + publish atomicity.
+| Cap | dispatcher | administrator |
+|-----|------------|---------------|
+| `ads_manage_directories` | yes | yes |
+| `ads_edit_schedule` | yes | yes |
+| `ads_publish_schedule` | yes | yes |
+| `ads_manage_replacements` | yes | yes |
+| `ads_view_schedule_admin` | yes | yes |
+| `ads_manage_settings` | no | yes |
+| `ads_restore_versions` | no | yes |
 
-**Out of MVP implementation (hooks only):** multi-building UI polish, odd/even, practice windows, teacher availability grid, room types/capacity/free-room search, Excel, archive browser UX, remember last view.
-
----
-
-## 12. Open questions that affect architecture
-
-1. **Official bell times / pair count** for СПб МТА (demo times must not ship as official).
-2. **Summer week pattern** (config value only).
-3. Whether replacements may target a slot with **no base lesson** (ad-hoc) — MVP assumes yes for cancel/other.
-4. Excel column layout once real file arrives (importer adapter later).
-
-Non-blocking for schema: branding approval, SMTP, production gates (infra).
+Do **not** grant dispatcher `manage_options` / `install_plugins`. Nonce ≠ authorization; every admin GET/mutation checks caps. Public API is read-only from published snapshots.
 
 ---
 
-## 13. Explicit non-goals (now)
+## 9. Public API & UI
 
-Auto-generation, subgroups, joint classes, multi-teacher lessons, Telegram, mobile apps, 1C, SaaS/multi-tenancy, microservices, React SPA requirement (vanilla/admin + existing portal CSS is enough).
+- REST `academy-dan/v1` public: published weeks DTO only (from snapshot).
+- Admin REST: cap-gated + nonce.
+- Shortcode/renderer with own assets; **never** call `academy_dan_demo_*`.
+- Empty published state → honest empty UI (no fictional lessons).
+- Theme keeps chrome/CSS; no business logic.
+
+Editor: day matrix **rows = groups**, **columns = periods**; week/day switch; cell popover; Russian UI under WP Admin «Расписание».
+
+---
+
+## 10. Copy week
+
+Copy published → new draft on target week. Validate target calendar days, period set, active directories, availability, conflicts. Do not overwrite existing draft without confirm. Do not silently drop Saturday lessons when copying into a 5-day week — surface problems for dispatcher decision.
+
+---
+
+## 11. MVP scope / non-goals
+
+**In:** directories, calendar, editor, conflicts, draft/publish, public view, copy week, replacements, history/restore draft, demo seed.
+
+**Later:** Excel, odd/even polish, practice windows, room types/capacity/free-room search, remember last view, extra reports.
+
+**Never now:** auto-gen, subgroups, joint classes, multi-teacher, Telegram, 1C, mobile apps, SaaS, microservices, heavy SPA frameworks.
+
+---
+
+## 12. Open questions (architecture-affecting only)
+
+1. Official bell times / pair count (demo times must not be shipped as official).
+2. Summer week pattern (config only).
+3. Excel layout once real file arrives.
