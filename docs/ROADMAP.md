@@ -62,11 +62,12 @@
 - `feature/phase-1-6-portal-design` merged to `main` and pushed; see `docs/PHASE_1_CLOSEOUT.md`.
 - Status: COMPLETE FOR DEVELOPMENT; production gates remain.
 
-## Phase 2 — Schedule engine (architecture)
+## Phase 2–5 — Schedule MVP (combined delivery)
 
-- Branch `feature/schedule-engine`; decision doc `docs/SCHEDULE_ARCHITECTURE.md`.
-- Custom plugin `academy-dan-schedule` (ready-made plugins rejected for MVP fit).
-- Implementation starts only after Codex architecture review.
+- Architecture + Codex P1 contracts in `docs/SCHEDULE_ARCHITECTURE.md`.
+- Working plugin `academy-dan-schedule`: directories, editor matrix, conflicts, publish, replacements, history, public DTO, demo seed.
+- Report: `docs/PHASE_2_MVP_REPORT.md`.
+- Deferred still: Excel, free-room search, odd/even polish, remember-last-view, practice windows, room types/capacity.
 
 ## Phase 1.3 — Deferred WordPress tooling (optional)
 
@@ -75,24 +76,6 @@
 ## Phase 1.4 — Branding pack (after academy approval)
 
 - Approved logo/palette/contacts; child-theme polish; remove demo disclaimer when authorized.
-
-## Phase 2.0 — Plugin evaluation & schedule MVP foundation
-
-- Assess Ulcine / alternatives against the **MVP checklist** in `docs/PROJECT_REQUIREMENTS.md`.
-- Gap analysis: what MVP items a plugin covers vs what must be custom.
-- Domain model for buildings, calendar, periods/bells, odd/even weeks, rooms, groups, teachers.
-- Organization feature flags; single-building simplified UI.
-- Public read / dispatcher edit; conflict checks; history + restore (non-optional).
-- Do **not** start deferred features here.
-
-## Phase 2.1 — Schedule MVP completion
-
-Deliver remaining MVP capabilities as needed after 2.0:
-
-- Preferred/allowed rooms; free-room search; absences/practice periods.
-- Copy day/week; Excel import/export; schedule archive.
-- Teacher availability; room types/optional capacity; optional group headcount.
-- Configurable organization branding wired to real settings.
 
 ## Phase 2.x / 3.x — Deferred product features (on confirmed need)
 
