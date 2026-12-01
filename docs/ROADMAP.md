@@ -48,7 +48,7 @@
 - Hero contrast fix, finder UI, equal schedule columns, 5/6-day fixtures with correct dates, mobile day switcher.
 - Public copy cleaned of technical roadmap wording; Hello world sample removed by seed.
 
-## Phase 1.6.2 — Final visual fixes (current)
+## Phase 1.6.2 — Final visual fixes
 
 - Mobile hero compaction, short header title, contextual finder labels.
 - Confirmed live `/raspisanie/` serves the interactive demo (not the pre-1.6.1 static shell).
@@ -56,6 +56,17 @@
 ### Deferred UX (do not implement yet)
 
 - Remember last selected group / teacher / room / schedule view for returning visitors (local preference or account setting).
+
+## Phase 1 closeout
+
+- `feature/phase-1-6-portal-design` merged to `main` and pushed; see `docs/PHASE_1_CLOSEOUT.md`.
+- Status: COMPLETE FOR DEVELOPMENT; production gates remain.
+
+## Phase 2 — Schedule engine (architecture)
+
+- Branch `feature/schedule-engine`; decision doc `docs/SCHEDULE_ARCHITECTURE.md`.
+- Custom plugin `academy-dan-schedule` (ready-made plugins rejected for MVP fit).
+- Implementation starts only after Codex architecture review.
 
 ## Phase 1.3 — Deferred WordPress tooling (optional)
 
