@@ -1,6 +1,6 @@
 # Design system & branding — Academy Dan
 
-Phase 1.0 documents visual direction and **configurable branding**. No full portal design and no official emblems are shipped in Git until the academy approves use.
+Phase **1.6** ships a working portal visual shell in `themes/academy-dan-child/`. Official emblems are still **not** bundled until the academy approves use.
 
 ## Official reference (read-only)
 
@@ -14,91 +14,92 @@ Primary public source: [https://spbmta.com/](https://spbmta.com/)
 | Fax (listed) | +7 (812) 750-29-83 |
 | E-mail | info.spbmta@obr.gov.spb.ru |
 | VK | [vk.com/spb_mta](https://vk.com/spb_mta) |
-| MAX | listed on official site (gos channel) |
 | Official site | https://spbmta.com/ |
-| Campuses (official) | Several площадки (e.g. пр. Народного Ополчения, Дальневосточный пр., Кронштадт) |
 
-Do **not** mass-copy photos, texts, or brand assets from the official site into this repository. Do **not** commit third-party images without proven usage rights.
+Do **not** mass-copy photos, texts, or brand assets from the official site into this repository.
 
 ## Product visual concept
 
-**Modern, strict educational portal with maritime styling.**
+**Modern educational operations portal with maritime identity** — not a generic WordPress blog theme and not a full marketing clone of the official site.
 
-- Calm, institutional tone — not playful consumer marketing.
-- Maritime cues via colour, typography, and approved imagery — not cartoon nautical clichés.
-- Clear hierarchy: organization name first on branded surfaces, then one headline and one short supporting line.
-- Prefer native WordPress blocks (Gutenberg) and Kadence Customizer/global styles over page builders.
+Priorities: students/teachers, schedule access, strong mobile layout, simple admin editing, calm academic tone.
 
 ## Separation of concerns
 
 | Layer | Responsibility |
 |-------|----------------|
-| Schedule / domain logic | Organization-agnostic; configurable data (calendar, rooms, teachers) |
-| Presentation / branding | Per-tenant (organization) WordPress settings + optional child theme |
-| Third-party theme (Kadence) | Unmodified upstream; customization via Customizer, global styles, **child theme** only |
+| Platform / Compose / backups | Infra — unchanged by branding |
+| Schedule / domain logic | Future Phase 2 plugin/module — **not** in the child theme |
+| Visual theme | `academy-dan-child` + Kadence parent (unmodified) |
+| Org branding | WP Site Identity, menus, `academy_dan_branding()` filter / defaults |
 
-Business logic of the timetable **must not** depend on Kadence templates, CSS class names, or theme options.
+No SaaS multi-tenancy. One installation ≈ one institution.
 
-## Configurable branding fields (future + WP-native)
+## Approved working palette (Phase 1.6)
 
-These must be editable without code changes (Site Identity, Customizer, theme.json / Kadence global palette, options, or a small settings screen later):
+| Token | Value | Role |
+|-------|-------|------|
+| `--ad-navy` | `#102C49` | Header, headings, primary surfaces |
+| `--ad-marine` | `#245681` | Links, secondary actions |
+| `--ad-gold` | `#C5A367` | Sparse accents / primary CTA (check contrast on navy) |
+| `--ad-light` | `#F1F5F9` | Page background |
+| `--ad-white` | `#FFFFFF` | Cards / panels |
+| `--ad-text` | `#142433` | Body text |
+| `--ad-text-muted` | `#4A5B6E` | Secondary text |
 
-| Setting | Purpose |
-|---------|---------|
-| Organization display name | Header, titles, emails |
-| Logo | Header / login branding |
-| Favicon / site icon | Browser tab |
-| Colour palette | Primary / secondary / accent / neutrals |
-| Contact block | Phone, email, addresses |
-| Official website URL | Footer / “Официальный сайт” |
-| Social links | VK, MAX, others as needed |
-| Thematic images | Hero / section media **with rights** |
+Semantic status colours, spacing scale, focus rings, and breakpoints live in `themes/academy-dan-child/assets/css/design-tokens.css`.
 
-### Staging / demo disclosure (mandatory until branding approved)
+Gold is for accents — not large body text on light backgrounds.
 
-Until the academy explicitly approves use of official symbols and presentation:
+## Typography
 
-- Label the test portal as a **demonstration / test** site.
-- Do **not** present it as the official academy resource.
-- Prefer a temporary project title (e.g. “Academy Dan — демо”) rather than full official branding.
-- Do not upload official coats of arms / logos without written approval.
+Local OFL fonts (no required CDN):
 
-## Implementation vehicle (Phase 1.0 readiness)
+- **UI / body:** Manrope (Cyrillic + Latin woff2 in theme)
+- **Display / titles:** Literata (Cyrillic + Latin woff2 in theme)
 
-1. Free **Kadence** parent theme (already in WP-CLI baseline) — leave upstream files untouched.
-2. Optional **child theme** scaffold under `themes/academy-dan-child/` for safe CSS/overrides later (no official assets in Git yet).
-3. WordPress core: Site Title, Tagline, Site Icon, Custom Logo.
-4. Kadence: global colours/fonts/header-footer builder — configuration in the running site, not hard-coded in schedule plugins.
-5. Gutenberg patterns/templates for news/announcements — later content phase.
+`prefers-reduced-motion` disables non-essential motion.
 
-## Suggested palette direction (placeholder — not official brand)
+## Components covered
 
-Until brand guidelines are approved, use a **working** maritime-education palette in design notes only (apply in Customizer on demo sites as needed):
+Buttons, chips, alerts, quick-access links, news items, breadcrumbs, form controls, focus states, empty/loading patterns, schedule demo toolbar/day cards/week table, header/footer, 404.
 
-| Token | Suggested working value | Role |
-|-------|-------------------------|------|
-| `--brand-navy` | `#0B1F33` | Primary text / header |
-| `--brand-sea` | `#1F4E79` | Links / accents |
-| `--brand-foam` | `#E8EEF4` | Soft backgrounds |
-| `--brand-gold` | `#C2A15A` | Sparse accent (awards/CTA), use sparingly |
-| `--brand-ink` | `#14212B` | Body text |
+## Configurable branding (no PHP required for routine ops)
 
-These are **product placeholders**, not a claim of official academy corporate identity.
+| Setting | Where |
+|---------|--------|
+| Site title / tagline | Settings → General |
+| Logo | Customizer → Site Identity (else temporary SVG mark) |
+| Primary / footer menus | Appearance → Menus (`academy_primary`, `academy_footer`) |
+| Contacts on Contacts page | Edit page in Gutenberg |
+| Official site URL / defaults | `academy_dan_branding()` in child theme (devs) or future settings filter |
 
-## Typography direction
+## Staging / demo disclosure
 
-- Prefer Kadence / system stack choices that read as serious education (clear sans for UI; optional restrained serif for display **if** approved).
-- Avoid default “AI-generic” purple gradients and novelty fonts.
-- Russian language must render cleanly (Cyrillic-capable fonts).
+Until branding is approved:
 
-## Accessibility
+- Footer shows a demo notice.
+- Schedule UI is labelled **демо** and uses fictional data.
+- Temporary maritime SVG mark only — not an official coat of arms.
 
-- Honour contrast for body text and controls.
-- Keep a path to “версия для слабовидящих” behaviour consistent with institutional expectations (plugin or theme support — evaluate later; not Phase 1.0 scope).
-- Prefer semantic headings and keyboard-reachable menus.
+## Accessibility & performance targets
 
-## Git / licensing rules for media
+- Semantic landmarks, single H1 per view, visible `:focus-visible`
+- WCAG 2.2 AA as target for text contrast on navy/light surfaces
+- Server-rendered templates; minimal JS (`portal.js`)
+- Keep Basic Auth + `blog_public=0` / noindex in demo mode
 
-- No unlicensed stock or scraped official photos in the public repo.
-- Prefer original placeholders, CC0, or academy-provided packs with written permission.
-- Large binaries: prefer WP Media Library on the server, not Git history.
+## Implementation map
+
+```
+themes/academy-dan-child/
+  assets/css/     tokens, components, layout, schedule-demo
+  assets/js/      portal.js (nav + demo week controls)
+  assets/fonts/   Manrope + Literata subsets
+  assets/img/     mark.svg (temporary)
+  template-parts/ home + schedule demo
+  page-templates/ schedule-demo, portal-content
+  front-page.php, header-portal.php, footer-portal.php, 404.php
+```
+
+Seed local/demo pages: `scripts/wp-portal-seed.sh`.

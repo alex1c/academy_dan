@@ -1,0 +1,123 @@
+/**
+ * Academy Dan design tokens (Phase 1.6).
+ * Branding values can be overridden later via Customizer / child CSS
+ * without changing schedule business logic.
+ */
+
+@font-face {
+	font-family: "Manrope";
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url("../fonts/manrope-cyrillic-400.woff2") format("woff2");
+	unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+	font-family: "Manrope";
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url("../fonts/manrope-latin-400.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "Manrope";
+	font-style: normal;
+	font-weight: 600;
+	font-display: swap;
+	src: url("../fonts/manrope-cyrillic-600.woff2") format("woff2");
+	unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+	font-family: "Manrope";
+	font-style: normal;
+	font-weight: 600;
+	font-display: swap;
+	src: url("../fonts/manrope-latin-600.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "Literata";
+	font-style: normal;
+	font-weight: 600;
+	font-display: swap;
+	src: url("../fonts/literata-cyrillic-600.woff2") format("woff2");
+	unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+	font-family: "Literata";
+	font-style: normal;
+	font-weight: 600;
+	font-display: swap;
+	src: url("../fonts/literata-latin-600.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+	/* Approved working palette (not official academy corporate identity). */
+	--ad-navy: #102c49;
+	--ad-marine: #245681;
+	--ad-gold: #c5a367;
+	--ad-light: #f1f5f9;
+	--ad-white: #ffffff;
+
+	--ad-text: #142433;
+	--ad-text-muted: #4a5b6e;
+	--ad-border: #d5dee8;
+	--ad-surface: var(--ad-white);
+	--ad-surface-muted: #e8eef5;
+	--ad-focus: #1d6fb8;
+
+	/* Semantic status colours (schedule / notices). */
+	--ad-success: #1f6b4a;
+	--ad-success-bg: #e5f4ec;
+	--ad-warning: #8a5a12;
+	--ad-warning-bg: #f8efd9;
+	--ad-danger: #9b2c2c;
+	--ad-danger-bg: #f8e6e6;
+	--ad-info: var(--ad-marine);
+	--ad-info-bg: #e4eef7;
+
+	--ad-font-sans: "Manrope", "Segoe UI", "Noto Sans", sans-serif;
+	--ad-font-display: "Literata", "Iowan Old Style", Georgia, serif;
+
+	--ad-space-1: 0.25rem;
+	--ad-space-2: 0.5rem;
+	--ad-space-3: 0.75rem;
+	--ad-space-4: 1rem;
+	--ad-space-5: 1.5rem;
+	--ad-space-6: 2rem;
+	--ad-space-7: 3rem;
+	--ad-space-8: 4rem;
+
+	--ad-radius-sm: 0.25rem;
+	--ad-radius: 0.5rem;
+	--ad-radius-lg: 0.75rem;
+
+	--ad-shadow-soft: 0 10px 30px rgba(16, 44, 73, 0.08);
+
+	--ad-bp-sm: 360px;
+	--ad-bp-md: 768px;
+	--ad-bp-lg: 1024px;
+	--ad-bp-xl: 1366px;
+
+	--ad-content: 72rem;
+	--ad-header-h: 4.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--ad-motion: 0ms;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root {
+		--ad-motion: 180ms;
+	}
+}

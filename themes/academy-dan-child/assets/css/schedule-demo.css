@@ -1,0 +1,191 @@
+/**
+ * Visual shell for the future schedule module (demo data only).
+ */
+
+.ad-schedule {
+	display: grid;
+	gap: var(--ad-space-5);
+}
+
+.ad-schedule-toolbar {
+	display: grid;
+	gap: var(--ad-space-4);
+	padding: var(--ad-space-4);
+	background: var(--ad-white);
+	border: 1px solid var(--ad-border);
+	border-radius: var(--ad-radius-lg);
+}
+
+.ad-schedule-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ad-space-2);
+}
+
+.ad-schedule-tabs button {
+	min-height: 2.5rem;
+	padding: 0.45rem 0.9rem;
+	border: 1px solid var(--ad-border);
+	border-radius: 999px;
+	background: var(--ad-light);
+	color: var(--ad-text);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.ad-schedule-tabs button[aria-selected="true"] {
+	background: var(--ad-navy);
+	border-color: var(--ad-navy);
+	color: var(--ad-white);
+}
+
+.ad-schedule-controls {
+	display: grid;
+	gap: var(--ad-space-3);
+}
+
+.ad-week-nav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ad-space-2);
+}
+
+.ad-week-nav button {
+	min-height: 2.5rem;
+	padding: 0.4rem 0.8rem;
+	border: 1px solid var(--ad-border);
+	border-radius: var(--ad-radius);
+	background: var(--ad-white);
+	color: var(--ad-navy);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.ad-week-label {
+	font-weight: 600;
+	color: var(--ad-navy);
+}
+
+.ad-day-stack {
+	display: grid;
+	gap: var(--ad-space-4);
+}
+
+.ad-day {
+	background: var(--ad-white);
+	border: 1px solid var(--ad-border);
+	border-radius: var(--ad-radius-lg);
+	overflow: hidden;
+}
+
+.ad-day__head {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--ad-space-3);
+	padding: var(--ad-space-3) var(--ad-space-4);
+	background: var(--ad-surface-muted);
+	border-bottom: 1px solid var(--ad-border);
+}
+
+.ad-day__head h3 {
+	margin: 0;
+	font-size: 1rem;
+	color: var(--ad-navy);
+}
+
+.ad-lesson {
+	display: grid;
+	gap: var(--ad-space-2);
+	padding: var(--ad-space-4);
+	border-top: 1px solid var(--ad-border);
+}
+
+.ad-lesson:first-of-type {
+	border-top: 0;
+}
+
+.ad-lesson.is-replacement {
+	background: linear-gradient(90deg, rgba(155, 44, 44, 0.06), transparent 55%);
+	border-left: 3px solid var(--ad-danger);
+}
+
+.ad-lesson__time {
+	font-weight: 600;
+	color: var(--ad-marine);
+	font-variant-numeric: tabular-nums;
+}
+
+.ad-lesson__title {
+	margin: 0;
+	font-size: 1.05rem;
+	color: var(--ad-navy);
+	overflow-wrap: anywhere;
+}
+
+.ad-lesson__meta {
+	display: grid;
+	gap: 0.2rem;
+	color: var(--ad-text-muted);
+	font-size: 0.92rem;
+}
+
+.ad-week-table-wrap {
+	display: none;
+	overflow-x: auto;
+	border: 1px solid var(--ad-border);
+	border-radius: var(--ad-radius-lg);
+	background: var(--ad-white);
+}
+
+.ad-week-table {
+	width: 100%;
+	border-collapse: collapse;
+	min-width: 48rem;
+}
+
+.ad-week-table th,
+.ad-week-table td {
+	padding: 0.75rem;
+	border: 1px solid var(--ad-border);
+	vertical-align: top;
+	text-align: left;
+}
+
+.ad-week-table th {
+	background: var(--ad-surface-muted);
+	color: var(--ad-navy);
+	font-size: 0.9rem;
+}
+
+.ad-week-table .ad-lesson-cell {
+	font-size: 0.85rem;
+}
+
+.ad-week-table .ad-lesson-cell strong {
+	display: block;
+	color: var(--ad-navy);
+	margin-bottom: 0.25rem;
+	overflow-wrap: anywhere;
+}
+
+.ad-week-table .is-replacement {
+	background: var(--ad-danger-bg);
+}
+
+@media (min-width: 1024px) {
+	.ad-schedule-controls {
+		grid-template-columns: minmax(12rem, 18rem) 1fr;
+		align-items: end;
+	}
+
+	.ad-day-stack {
+		display: none;
+	}
+
+	.ad-week-table-wrap {
+		display: block;
+	}
+}
