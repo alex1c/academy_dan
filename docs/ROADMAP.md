@@ -35,7 +35,10 @@
 - Dedicated Ulcine (or alternative) test phase before production use.
 - Model rooms (~70), teachers (~50), groups (~27), one building.
 - Public read / authenticated edit for dispatchers.
+- Configurable academic calendar (5-day Sep/May, 6-day other academic months; summer TBD) with holidays, vacations, practice, day transfers — see `docs/PROJECT_REQUIREMENTS.md`.
+- Discipline ↔ allowed/preferred rooms, plus general-purpose rooms; enforce on copy and conflict checks.
 - **Mandatory:** change history, undo of individual operations, restore of a week version.
+- Still pending academy confirmation: periods count, bell times, auto-scheduling, teacher availability.
 
 ## Phase 3.0 — Productization
 
