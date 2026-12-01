@@ -1,5 +1,5 @@
 /**
- * Academy Dan design tokens (Phase 1.6).
+ * Academy Dan design tokens (Phase 1.6.1).
  * Branding values can be overridden later via Customizer / child CSS
  * without changing schedule business logic.
  */
@@ -63,22 +63,23 @@
 	--ad-navy: #102c49;
 	--ad-marine: #245681;
 	--ad-gold: #c5a367;
+	--ad-gold-ink: #5c4318;
 	--ad-light: #f1f5f9;
 	--ad-white: #ffffff;
 
+	/* Body ~16px; muted text kept AA-friendly on light surfaces. */
 	--ad-text: #142433;
-	--ad-text-muted: #4a5b6e;
-	--ad-border: #d5dee8;
+	--ad-text-muted: #3d4f63;
+	--ad-border: #c9d4e1;
 	--ad-surface: var(--ad-white);
 	--ad-surface-muted: #e8eef5;
 	--ad-focus: #1d6fb8;
 
-	/* Semantic status colours (schedule / notices). */
-	--ad-success: #1f6b4a;
+	--ad-success: #1b5e42;
 	--ad-success-bg: #e5f4ec;
-	--ad-warning: #8a5a12;
+	--ad-warning: #7a4e0f;
 	--ad-warning-bg: #f8efd9;
-	--ad-danger: #9b2c2c;
+	--ad-danger: #8f2424;
 	--ad-danger-bg: #f8e6e6;
 	--ad-info: var(--ad-marine);
 	--ad-info-bg: #e4eef7;
@@ -86,28 +87,31 @@
 	--ad-font-sans: "Manrope", "Segoe UI", "Noto Sans", sans-serif;
 	--ad-font-display: "Literata", "Iowan Old Style", Georgia, serif;
 
+	--ad-fs-body: 1rem;
+	--ad-fs-small: 0.875rem;
+	--ad-fs-meta: 0.8125rem;
+	--ad-lh: 1.55;
+
 	--ad-space-1: 0.25rem;
 	--ad-space-2: 0.5rem;
 	--ad-space-3: 0.75rem;
 	--ad-space-4: 1rem;
 	--ad-space-5: 1.5rem;
 	--ad-space-6: 2rem;
-	--ad-space-7: 3rem;
-	--ad-space-8: 4rem;
+	--ad-space-7: 2.75rem;
+	--ad-space-8: 3.5rem;
 
 	--ad-radius-sm: 0.25rem;
 	--ad-radius: 0.5rem;
 	--ad-radius-lg: 0.75rem;
 
-	--ad-shadow-soft: 0 10px 30px rgba(16, 44, 73, 0.08);
+	--ad-shadow-soft: 0 1px 2px rgba(16, 44, 73, 0.06);
 
-	--ad-bp-sm: 360px;
-	--ad-bp-md: 768px;
-	--ad-bp-lg: 1024px;
-	--ad-bp-xl: 1366px;
+	--ad-touch: 2.75rem;
 
-	--ad-content: 72rem;
-	--ad-header-h: 4.25rem;
+	/* ~1260px content column on desktop. */
+	--ad-content: 78.75rem;
+	--ad-header-h: 4.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -118,6 +122,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
 	:root {
-		--ad-motion: 180ms;
+		--ad-motion: 160ms;
 	}
 }

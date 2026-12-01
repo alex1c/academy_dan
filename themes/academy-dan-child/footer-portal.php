@@ -10,11 +10,15 @@ if (!defined('ABSPATH')) {
 }
 
 $brand = academy_dan_branding();
+$footer_class = 'ad-site-footer';
+if (!is_front_page()) {
+	$footer_class .= ' is-compact';
+}
 ?>
-<footer class="ad-site-footer" role="contentinfo">
+<footer class="<?php echo esc_attr($footer_class); ?>" role="contentinfo">
 	<div class="ad-shell ad-footer-grid">
 		<div>
-			<h2><?php echo esc_html($brand['org_full']); ?></h2>
+			<h2><?php echo esc_html($brand['org_short']); ?></h2>
 			<p><?php echo esc_html($brand['portal_name']); ?></p>
 			<p>
 				<a href="<?php echo esc_url($brand['official_url']); ?>" rel="noopener noreferrer">

@@ -1,6 +1,6 @@
 <?php
 /**
- * Home hero — compact on mobile, brand-first.
+ * Home hero — compact, brand-first, high-contrast title on navy.
  *
  * @package AcademyDanChild
  */
@@ -18,7 +18,7 @@ $brand = academy_dan_branding();
 				<span class="ad-chip ad-chip--demo"><?php esc_html_e('Демо', 'academy-dan-child'); ?></span>
 				<span><?php echo esc_html($brand['org_short']); ?></span>
 			</p>
-			<h1 id="ad-hero-title"><?php echo esc_html($brand['portal_name']); ?></h1>
+			<h1 id="ad-hero-title" class="ad-hero__title"><?php echo esc_html($brand['portal_name']); ?></h1>
 			<p class="ad-hero__lede"><?php echo esc_html($brand['tagline']); ?></p>
 			<div class="ad-hero__actions">
 				<a class="ad-btn ad-btn--primary" href="<?php echo esc_url(home_url('/raspisanie/')); ?>">
@@ -29,8 +29,13 @@ $brand = academy_dan_branding();
 				</a>
 			</div>
 		</div>
-		<div aria-hidden="true">
-			<img src="<?php echo esc_url(academy_dan_mark_url()); ?>" width="220" height="220" alt="" style="width:min(100%,14rem);height:auto;opacity:0.92;">
-		</div>
+		<img
+			class="ad-hero__mark"
+			src="<?php echo esc_url(academy_dan_mark_url()); ?>"
+			width="180"
+			height="180"
+			alt=""
+			aria-hidden="true"
+		>
 	</div>
 </section>
