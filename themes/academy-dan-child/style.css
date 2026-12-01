@@ -1,0 +1,14 @@
+/*
+Theme Name: Academy Dan Child
+Theme URI: https://github.com/alex1c/academy_dan
+Description: Safe customization layer for Academy Dan. Parent theme remains Kadence (unmodified). No official academy emblems are bundled until approved.
+Author: Academy Dan
+Template: kadence
+Version: 0.1.0
+Text Domain: academy-dan-child
+*/
+
+/* Intentionally minimal. Prefer Kadence Global Styles / Customizer for branding.
+ * Add organization-specific CSS here only when needed.
+ * Do not hard-code schedule UI assumptions into this file.
+ */

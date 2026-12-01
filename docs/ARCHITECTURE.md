@@ -23,6 +23,37 @@ Host backups: /var/backups/academy_dan/{db,files,full,pre-upgrade,logs}
 systemd timers → scripts/backup-run.sh → optional offsite sync
 ```
 
+## Product layering (future-facing)
+
+```
+┌─────────────────────────────────────────────────────┐
+│ Presentation (per organization)                     │
+│  Kadence (unmodified) + optional child theme        │
+│  WP Site Identity / Customizer / Gutenberg          │
+│  Branding: name, logo, colours, contacts, socials   │
+└──────────────────────────▲──────────────────────────┘
+                           │ no hard dependency
+┌──────────────────────────┴──────────────────────────┐
+│ Schedule domain (universal, configurable)           │
+│  calendar · periods · rooms · teachers · groups     │
+│  conflicts · copy · history/undo (required later)   │
+│  optional modules: auto-scheduler, subgroups, …     │
+└─────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────┐
+│ Platform                                            │
+│  WordPress + MariaDB on Docker Compose              │
+│  Host Apache TLS · academy_dan_* isolation · DR     │
+└─────────────────────────────────────────────────────┘
+```
+
+### Design rules
+
+- Universal schedule logic stays independent of theme templates and CSS.
+- Cheap features → settings/data. Expensive features → interfaces/hooks until needed.
+- Disabled features must not appear as noisy admin chrome (feature flags / capability gates).
+- One deployable WordPress app per institution is enough; **no** SaaS multi-tenant control plane and **no** microservice mesh in Phase 1–2.
+- Multiple buildings are a **data dimension**, not a reason to split services.
+
 ## Image pins
 
 | Service | Image tag |
@@ -38,6 +69,8 @@ Steady total **896 MiB** (WordPress 512 + MariaDB 384). WP-CLI up to 256 MiB onl
 ## Baseline packages
 
 Kadence + UpdraftPlus + Wordfence + User Role Editor + Simple History (free). Details: `docs/WORDPRESS_BASELINE.md`.
+
+Branding guidance: `docs/DESIGN_SYSTEM.md`. Child-theme scaffold: `themes/academy-dan-child/`.
 
 ## Persistence
 

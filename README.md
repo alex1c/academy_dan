@@ -46,6 +46,7 @@ Do **not** use `docker compose down -v` unless you intend to delete volumes.
 | [docs/ADMIN_GUIDE_RU.md](docs/ADMIN_GUIDE_RU.md) | Администрирование (роли, 2FA, обновления) |
 | [docs/RECOVERY_GUIDE_RU.md](docs/RECOVERY_GUIDE_RU.md) | Восстановление простым языком |
 | [docs/WORDPRESS_BASELINE.md](docs/WORDPRESS_BASELINE.md) | Theme/plugin matrix + WP-CLI |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Branding & maritime design direction |
 | [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backup/DR pipeline |
 | [docs/ROLLBACK.md](docs/ROLLBACK.md) | Rollback procedures |
 | [docs/PROJECT_REQUIREMENTS.md](docs/PROJECT_REQUIREMENTS.md) | Requirements |
