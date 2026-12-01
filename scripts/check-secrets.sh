@@ -39,10 +39,13 @@ while IFS= read -r file; do
 	fi
 done < <(git ls-files)
 
-# Ensure dumps / uploads are not tracked.
+# Ensure dumps / uploads / real dotenv files are not tracked.
+# Match path ".env" exactly — not "*manifest.env" or ".env.example".
 while IFS= read -r file; do
 	fail "sensitive path tracked: ${file}"
-done < <(git ls-files | grep -E '\.(sql|sql\.gz|dump)$|wp-content/uploads/|\.env$|\.pem$|\.key$' || true)
+done < <(
+	git ls-files | grep -E '\.(sql|sql\.gz|dump)$|wp-content/uploads/|(^|/)\.env$|\.pem$|\.key$' || true
+)
 
 if [[ "${FAIL}" -ne 0 ]]; then
 	exit 1

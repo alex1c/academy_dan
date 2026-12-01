@@ -65,4 +65,5 @@ Do **not** use `docker compose down -v` unless you intend to delete volumes.
 
 ## Status
 
-Phase 1.0 (+ addendum) targets **READY FOR CODEX REVIEW**. No `git push` until audit.
+**Phase 1.0 — READY FOR CODEX REVIEW.**  
+No remote deploy and no `git push` until independent audit.

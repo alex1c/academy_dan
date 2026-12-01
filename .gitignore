@@ -93,6 +93,9 @@ docker-compose.override.yml
 # ----- Test artifacts -----
 tests/output/
 tests/artifacts/
+tests/phase10-local-last-run.txt
+.tmp-phase10-validate.sh
+.tmp-run-*.sh
 coverage/
 
 # Local backup drills / temp artifacts

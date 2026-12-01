@@ -14,41 +14,59 @@ Phase 1.0 prepares artifacts only. **Do not run these steps on the remote server
 | Reverse proxy | System Apache2 |
 | TLS | Let’s Encrypt / Certbot |
 | Compose | v5.x |
+| Backups | `/var/backups/academy_dan` (mode `700`) |
 
-**Constraint:** six other projects share this VM. Never modify their Compose files, networks, containers, or data.
+**Constraint:** six other projects share this VM. Never modify their Compose files, networks, containers, or data. Use only `academy_dan_*` names.
 
 ## Local development (Windows)
 
 ```powershell
 cd D:\petProject\academy_dan
 copy .env.example .env
-# Edit .env: replace CHANGE_ME_*, set WP_HOME/WP_SITEURL to http://localhost:3030
+```
+
+Edit `.env`:
+
+- Replace `CHANGE_ME_*` passwords.
+- Set `WP_HOME` / `WP_SITEURL` to `http://localhost:3030`.
+- Set `WP_ENVIRONMENT_TYPE=local` and `ACADEMY_FORCE_SSL_ADMIN=0`.
+- Prefer leaving `COMPOSE_PROJECT_DIR` unset locally.
+
+```powershell
 docker compose --env-file .env -f compose.yaml -f compose.local.yaml up -d
 ```
 
-Open `http://localhost:3030` and complete the WordPress installation wizard.
+Open `http://localhost:3030` **or** install via WP-CLI (Git Bash / WSL):
 
-- Choose a strong admin password at install time (nothing is pre-seeded).
-- Language: Русский.
-- Do not install schedule plugins in Phase 1.
+```bash
+export WP_ADMIN_PASSWORD='(choose locally; never commit)'
+./scripts/wp-core-install.sh
+./scripts/wp-baseline-install.sh
+./scripts/wp-baseline-verify.sh
+```
 
-Stop:
+Baseline installs free **Kadence** + UpdraftPlus, Wordfence, User Role Editor, Simple History only.
+
+Stop without destroying data:
 
 ```powershell
 docker compose --env-file .env -f compose.yaml -f compose.local.yaml down
 ```
 
-Volumes are kept. **Do not** add `-v` unless you intend to destroy data.
+**Never** add `-v` unless you intend to delete volumes.
+
+Non-technical staff guides: `docs/QUICK_START_RU.md`, `docs/ADMIN_GUIDE_RU.md`, `docs/RECOVERY_GUIDE_RU.md`.
 
 ## Planned server deployment order (Phase 1.1)
 
 ### A. Place code and secrets
 
-1. Clone/update repository into `/opt/academy_dan` (deploy key or HTTPS).
+1. Clone/update repository into `/opt/academy_dan`.
 2. `cp .env.example .env` and set unique `MYSQL_*` passwords (`openssl rand -base64 32`).
 3. Set `WP_HOME` / `WP_SITEURL` to `https://node.forest-music.ru`.
 4. Set `WP_ENVIRONMENT_TYPE=staging` until go-live.
-5. Set `BACKUP_ROOT=/var/backups/academy_dan` and create that directory with restricted permissions.
+5. Set `COMPOSE_PROJECT_DIR=/opt/academy_dan` and `BACKUP_ROOT=/var/backups/academy_dan`.
+6. `sudo mkdir -p /var/backups/academy_dan && sudo chmod 700 /var/backups/academy_dan`.
 
 ### B. Start application stack
 
@@ -62,7 +80,7 @@ curl -I http://127.0.0.1:3030/
 
 ### C. Apache HTTP virtual host
 
-1. Ensure modules: `proxy`, `proxy_http`, `headers`, `rewrite`, `ssl`.
+1. Enable modules: `proxy`, `proxy_http`, `headers`, `rewrite`, `ssl`.
 2. Install `deploy/apache/node.forest-music.ru.conf` into `/etc/apache2/sites-available/`.
 3. `a2ensite node.forest-music.ru`.
 4. `sudo apache2ctl configtest`
@@ -76,14 +94,7 @@ The domain previously had a certificate on **another** server. Issue a **new** c
 sudo certbot --apache -d node.forest-music.ru
 ```
 
-Confirm HTTPS vhost retains:
-
-- `ProxyPreserveHost On`
-- `ProxyPass / http://127.0.0.1:3030/`
-- `ProxyPassReverse / http://127.0.0.1:3030/`
-- `RequestHeader set X-Forwarded-Proto "https"`
-
-See `deploy/apache/node.forest-music.ru-le-ssl.conf.example`.
+Confirm HTTPS vhost retains ProxyPass to `127.0.0.1:3030` and `RequestHeader set X-Forwarded-Proto "https"`. See `deploy/apache/node.forest-music.ru-le-ssl.conf.example`.
 
 ### E. Verify redirect and renew
 
@@ -95,27 +106,49 @@ sudo certbot renew --dry-run
 
 ### F. Restrict unfinished portal
 
-Include `academy-dan-access-restriction.inc` (from example) with IP allowlist and/or Basic Auth. Reload Apache after `configtest`.
+Include access restriction (IP allowlist and/or Basic Auth). Reload Apache after `configtest`.
 
 ### G. WordPress first-time install (safe order)
 
 1. Confirm DB healthy and WP reachable via HTTPS through Apache.
-2. Open the site; complete install form (site title, admin user, **new** password).
-3. Install/update Russian language pack; set timezone `Europe/Moscow`.
-4. Settings → Reading: discourage search engines (also enforced by mu-plugin on non-production).
-5. Take first DB + files backup (`scripts/backup-db.sh`, `scripts/backup-files.sh`).
+2. Install via browser **or** `./scripts/wp-core-install.sh` (admin password chosen at that moment — never pre-seeded in Git).
+3. `./scripts/wp-baseline-install.sh` then `./scripts/wp-baseline-verify.sh`.
+4. Enable Wordfence 2FA for administrators (`docs/ADMIN_GUIDE_RU.md`).
+5. Confirm Russian UI / `Europe/Moscow` / search engines discouraged on staging.
+6. First full backup: `./scripts/backup-run.sh full`.
 
-### H. Routine updates (never destroy volumes)
+### H. Enable automated backups (Academy Dan only)
+
+Follow `deploy/systemd/README.md`:
+
+```bash
+sudo cp /opt/academy_dan/deploy/systemd/academy-dan-backup-*.service \
+        /opt/academy_dan/deploy/systemd/academy-dan-backup-*.timer \
+        /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now academy-dan-backup-db.timer
+sudo systemctl enable --now academy-dan-backup-files.timer
+sudo systemctl enable --now academy-dan-backup-full.timer
+systemctl list-timers 'academy-dan-backup-*'
+```
+
+Optional offsite sync: configure rclone/rsync credentials **only on the server**, then set `BACKUP_OFFSITE_ENABLED=1` in `.env`.
+
+### I. Routine updates (never destroy volumes)
 
 ```bash
 cd /opt/academy_dan
+./scripts/pre-upgrade-backup.sh
 docker compose --env-file .env -f compose.yaml pull
 docker compose --env-file .env -f compose.yaml up -d
 # NEVER: docker compose down -v
 ```
 
+Failed WP/plugin update rollback: `docs/ROLLBACK.md`, `scripts/rollback-wp-update.sh`.
+
 ## Rollback sketch
 
-1. `docker compose stop wordpress`
-2. Restore DB + files from last known-good backup (see `docs/BACKUP_RESTORE.md`).
-3. Start services; `apache2ctl configtest` + reload if vhost changed.
+1. Prefer paired restore: `ACADEMY_CONFIRM=YES ./scripts/restore-consistent.sh <db.sql.gz> <files.tar.gz>`.
+2. Or stop wordpress → restore → start (Academy Dan volumes only).
+3. `apache2ctl configtest` + reload if vhost changed.
+4. See `docs/RECOVERY_GUIDE_RU.md` for non-expert wording.
