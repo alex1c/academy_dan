@@ -1,57 +1,52 @@
-# WordPress baseline (Phase 1.0)
+# WordPress baseline (Phase 1.1.1)
 
-Reproducible install via WP-CLI. Free wordpress.org packages only.
+Reproducible install via WP-CLI. Free wordpress.org packages only. Versions are **pinned** in `config/wordpress/baseline/manifest.env`.
 
-## Compatibility matrix (checked 2026-12-01)
+## Compatibility matrix (verified 2026-12-01)
 
-Stack: WordPress `7.1.5` + PHP `8.3` (image `wordpress:7.1.5-php8.3-apache`).
+Stack: WordPress `7.1.5` + PHP `8.3` (`wordpress:7.1.5-php8.3-apache`).
 
-| Package | Slug | License | Requires WP | Requires PHP | Fits stack? | Notes |
-|---------|------|---------|-------------|--------------|-------------|-------|
-| Kadence (free theme) | `kadence` | GPL (free theme; paid Pro **not** installed) | ≥ 6.6 | ≥ 7.4 | Yes | Primary theme candidate |
-| UpdraftPlus (free) | `updraftplus` | GPL-3.0-or-later | ≥ 3.9 | — | Yes | In-app backups; **server** backups remain authoritative |
-| Wordfence Security (free) | `wordfence` | Free + optional paid | ≥ 4.7 | ≥ 7.0 | Yes | Firewall, login security, **2FA** |
-| User Role Editor (free) | `user-role-editor` | GPL-2.0-or-later | ≥ 4.7 | ≥ **8.2** | Yes (PHP 8.3) | Role separation |
-| Simple History (free) | `simple-history` | GPL-2.0-or-later | ≥ 6.3 | ≥ 7.4 | Yes | Action audit log |
+| Package | Slug | Pinned version | Available on wordpress.org? | Notes |
+|---------|------|----------------|------------------------------|-------|
+| Kadence (free theme) | `kadence` | **1.6.0.1** | Yes | Parent theme — never edit upstream files |
+| Academy Dan Child | `academy-dan-child` | 0.1.0 (repo) | N/A (in-repo) | `Template: kadence` |
+| UpdraftPlus (free) | `updraftplus` | **1.26.16** | Yes | Convenience only; host backups authoritative |
+| Wordfence Security (free) | `wordfence` | **9.1.1** | Yes | 2FA/WAF **configured** by operator, not auto-enforced |
+| User Role Editor (free) | `user-role-editor` | **4.68** | Yes | Requires PHP ≥ 8.2 |
+| Simple History (free) | `simple-history` | **5.37.1** | Yes (zip HEAD 200) | Audit log |
 
-## Deferred (later phases — do not install in 1.0)
+Integrity: install with `wp theme/plugin install --version=… --force`. Confirm with `./scripts/wp-baseline-verify.sh` (compares `wp … get --field=version`). Optional zip checksums can be recorded on the server after download; mirrors may vary.
 
-- WP Mail SMTP
-- WP Super Cache
-- Yoast SEO (`wordpress-seo`)
-- Elementor and page-builder stacks
-- Ulcine Timetable / any schedule plugin (separate test phase)
-- Any paid “Pro” / premium extensions
+## Control plane distinction
+
+| State | Meaning |
+|-------|---------|
+| **Installed** | Package present at pinned version |
+| **Configured** | Operator completed Wordfence 2FA/WAF / Updraft remote UI |
+| **Enforced** | Apache access gate, noindex/mu-plugin, mandatory `pre-upgrade-backup.sh` before updates |
+
+## Deferred (do not install)
+
+WP Mail SMTP, WP Super Cache, Yoast, Elementor, Ulcine Timetable / schedule plugins, paid Pro extensions.
 
 ## WP-CLI image pin
 
 `wordpress:cli-2.12.0-php8.3` (Compose profile `cli`).
 
-## Install order (safe)
+## Install order
 
-1. Start Compose stack; wait until healthy.
-2. Complete core install (`scripts/wp-core-install.sh`) **or** browser installer — admin password chosen at that moment (never pre-seeded in Git).
-3. Run `scripts/wp-baseline-install.sh`.
-4. Run `scripts/wp-baseline-verify.sh`.
-5. Enable Wordfence 2FA for administrators (see `docs/ADMIN_GUIDE_RU.md`).
-6. Take a full server backup before any further changes.
+1. Start Compose; wait healthy.
+2. `./scripts/wp-core-install.sh` (password via prompt or `WP_ADMIN_PASSWORD_FILE`).
+3. `./scripts/wp-baseline-install.sh` (pins + child theme sync).
+4. `./scripts/wp-baseline-verify.sh`.
+5. Configure Wordfence 2FA.
+6. `./scripts/backup-run.sh full` before further changes.
+7. Updates: always `./scripts/pre-upgrade-backup.sh` first.
 
-## Roles model (baseline)
+## Roles
 
-| Role | Purpose | Typical tools |
-|------|---------|---------------|
-| Administrator | Full technical control | plugins, users, Wordfence, UpdraftPlus |
-| `dispatcher` (Диспетчер) | Day-to-day content / future schedule edits | posts/pages; **no** plugin/theme/install caps |
-| Editor (optional) | Broader editorial | may be unused if dispatcher is enough |
-| Subscriber | unused for staff | — |
-
-Dispatchers must not install plugins, edit themes, or manage users.
-
-## Helper scripts
-
-| Script | Purpose |
-|--------|---------|
-| `scripts/wp.sh` | Run WP-CLI against the live volume |
-| `scripts/wp-core-install.sh` | `wp core install` with prompted admin password |
-| `scripts/wp-baseline-install.sh` | Theme + plugins + locale + dispatcher role |
-| `scripts/wp-baseline-verify.sh` | Assert packages present/active |
+| Role | Purpose |
+|------|---------|
+| Administrator | Full technical control |
+| `dispatcher` (Диспетчер) | Content; **no** install/update/manage_options |
+| Editor | Optional |

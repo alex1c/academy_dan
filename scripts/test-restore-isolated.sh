@@ -1,106 +1,140 @@
 #!/usr/bin/env bash
-# Isolated restore drill: restore into academy_dan_restore_test_* volumes only.
-# Never touches academy_dan_wp_data / academy_dan_db_data.
+# Isolated restore drill — NEVER starts or modifies the primary Academy Dan stack.
 #
-# Usage (local or server lab):
-#   ./scripts/test-restore-isolated.sh [db.sql.gz] [files.tar.gz]
+# Usage:
+#   ./scripts/test-restore-isolated.sh --set /path/to/sets/<set_id>
 #
-# If dumps are omitted, the script creates a fresh main-stack backup first
-# (requires the main stack to be running).
+# Creates disposable project academy_dan_drill_<id> with its own network/volumes/port.
+# Cleans up only resources created by this run.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/common.sh
 source "${SCRIPT_DIR}/lib/common.sh"
 
+umask 077
+
+[[ "${1:-}" == "--set" && -n "${2:-}" ]] || die "Usage: $0 --set /path/to/sets/<set_id>  (primary stack is never started)"
+
+SET_DIR="$2"
+[[ -d "${SET_DIR}" && -f "${SET_DIR}/manifest.env" ]] || die "invalid set dir"
+
 require_compose
+# Load env for credentials/config only — do not touch primary compose project.
+SCRIPT_DIR="${SCRIPT_DIR}"
 load_env
 
-PROJECT="academy_dan_restore_test"
-# Do NOT include compose.local.yaml: Compose concatenates `ports`, which would
-# also bind 3030 and collide with the main local stack.
-COMPOSE_TEST=(
-	--env-file .env
-	-f compose.yaml
-	-f compose.restore-test.yaml
-	-p "${PROJECT}"
-)
+"${SCRIPT_DIR}/verify-backup.sh" --set "${SET_DIR}"
 
-BACKUP_ROOT="${BACKUP_ROOT:-${COMPOSE_PROJECT_DIR}/.tmp-backups}"
-export BACKUP_ROOT
-ensure_backup_dirs
-
-DB_DUMP="${1:-}"
-FILES_ARCHIVE="${2:-}"
-
-if [[ -z "${DB_DUMP}" || -z "${FILES_ARCHIVE}" ]]; then
-	log "No artifacts provided; creating a source backup from the MAIN stack..."
-	docker compose --env-file .env -f compose.yaml -f compose.local.yaml up -d
-	# Wait briefly for health.
-	sleep 10
-	# Bypass orchestrator lock naming by calling primitives via backup-run.
-	BACKUP_ROOT="${BACKUP_ROOT}" "${SCRIPT_DIR}/backup-run.sh" full
-	DB_DUMP="$(ls -1t "${BACKUP_ROOT}/full"/academy_dan_full_*.sql.gz | head -n1)"
-	FILES_ARCHIVE="$(ls -1t "${BACKUP_ROOT}/full"/academy_dan_full_*.tar.gz | head -n1)"
+DRILL_ID="drill_$(date +%Y%m%d%H%M%S)_$$"
+PROJECT="academy_dan_${DRILL_ID}"
+WP_VOL="${PROJECT}_wp_data"
+DB_VOL="${PROJECT}_db_data"
+NET="${PROJECT}_net"
+PORT="${RESTORE_TEST_HOST_PORT:-3031}"
+# Pick free-ish high port if busy
+if command -v ss >/dev/null 2>&1 && ss -ltn | grep -q ":${PORT} "; then
+	PORT=$((3032 + RANDOM % 50))
 fi
 
-log "Using DB=${DB_DUMP}"
-log "Using FILES=${FILES_ARCHIVE}"
-"${SCRIPT_DIR}/verify-backup.sh" "${DB_DUMP}"
-"${SCRIPT_DIR}/verify-backup.sh" "${FILES_ARCHIVE}"
+CREATED_MARKER="${BACKUP_ROOT}/logs/${PROJECT}.created"
+mkdir -p "${BACKUP_ROOT}/logs"
+{
+	echo "project=${PROJECT}"
+	echo "wp_vol=${WP_VOL}"
+	echo "db_vol=${DB_VOL}"
+	echo "net=${NET}"
+	echo "port=${PORT}"
+} > "${CREATED_MARKER}"
 
-log "Starting isolated restore-test DB only (keep wordpress stopped until files land)..."
-docker compose "${COMPOSE_TEST[@]}" up -d db
+# Dedicated compose override file for this drill (no primary volume names).
+OVERLAY="$(mktemp)"
+cat > "${OVERLAY}" <<EOF
+name: ${PROJECT}
+services:
+  db:
+    container_name: ${PROJECT}_db
+  wordpress:
+    container_name: ${PROJECT}_wp
+    ports: !override
+      - "127.0.0.1:${PORT}:80"
+    environment:
+      WP_HOME: http://127.0.0.1:${PORT}
+      WP_SITEURL: http://127.0.0.1:${PORT}
+      WP_ENVIRONMENT_TYPE: local
+      ACADEMY_FORCE_SSL_ADMIN: "0"
+    volumes: !override
+      - wp_data:/var/www/html
+      - ./config/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ./config/wordpress/php/uploads.ini:/usr/local/etc/php/conf.d/zz-academy-uploads.ini:ro
+      - ./config/wordpress/academy-wp-config.local.php:/usr/local/etc/wordpress/academy-wp-config.php:ro
+  wpcli:
+    profiles: ["cli"]
+    container_name: ${PROJECT}_wpcli
+networks:
+  academy_dan_net:
+    name: ${NET}
+volumes:
+  wp_data:
+    name: ${WP_VOL}
+  db_data:
+    name: ${DB_VOL}
+EOF
 
-log "Waiting for restore-test db health..."
+COMPOSE_DRILL=(--env-file .env -f compose.yaml -f "${OVERLAY}" -p "${PROJECT}")
+
+cleanup() {
+	docker compose "${COMPOSE_DRILL[@]}" down -v >/dev/null 2>&1 || true
+	rm -f "${OVERLAY}"
+	# Only remove marker we created.
+	rm -f "${CREATED_MARKER}"
+}
+trap cleanup EXIT
+
+log "Starting isolated drill project=${PROJECT} port=${PORT} (primary untouched)"
+docker compose "${COMPOSE_DRILL[@]}" up -d db
+
 for i in $(seq 1 40); do
-	STATUS="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' academy_dan_restore_test_db 2>/dev/null || echo missing)"
-	log "  db status=${STATUS}"
-	[[ "${STATUS}" == "healthy" ]] && break
-	sleep 5
-done
-
-log "Restoring DB into restore-test volume only..."
-gunzip -c "${DB_DUMP}" | docker compose "${COMPOSE_TEST[@]}" exec -T db \
-	mariadb -u root -p"${MYSQL_ROOT_PASSWORD}" "${MYSQL_DATABASE}"
-
-ABS_ARCHIVE="$(cd "$(dirname "${FILES_ARCHIVE}")" && pwd)/$(basename "${FILES_ARCHIVE}")"
-HOST_DIR="$(dirname "${ABS_ARCHIVE}")"
-DOCKER_DIR="$(docker_host_path "${HOST_DIR}")"
-BASE="$(basename "${ABS_ARCHIVE}")"
-
-log "Restoring files into academy_dan_restore_test_wp_data only..."
-MSYS_NO_PATHCONV=1 docker run --rm \
-	-v academy_dan_restore_test_wp_data:/var/www/html \
-	-v "${DOCKER_DIR}:/backup:ro" \
-	alpine:3.20 \
-	sh -c "rm -rf /var/www/html/* /var/www/html/.[!.]* /var/www/html/..?* 2>/dev/null || true; tar -xzf /backup/${BASE} -C /var/www/html"
-
-log "Starting wordpress after files are present..."
-docker compose "${COMPOSE_TEST[@]}" up -d wordpress
-
-PORT="${RESTORE_TEST_HOST_PORT:-3031}"
-CODE="000"
-for i in $(seq 1 30); do
-	CODE="$(curl -s -o /tmp/academy_restore_test_body.txt -w '%{http_code}' "http://127.0.0.1:${PORT}/" || true)"
-	log "  HTTP attempt ${i}: ${CODE}"
-	if [[ "${CODE}" == "200" || "${CODE}" == "301" || "${CODE}" == "302" ]]; then
-		break
-	fi
+	st="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${PROJECT}_db" 2>/dev/null || echo missing)"
+	log "  db=${st}"
+	[[ "${st}" == "healthy" ]] && break
 	sleep 3
 done
-log "HTTP ${CODE} from restore-test port ${PORT}"
-if [[ "${CODE}" != "200" && "${CODE}" != "301" && "${CODE}" != "302" ]]; then
-	echo "RESTORE-TEST FAIL: unexpected HTTP ${CODE}" >&2
-	docker compose "${COMPOSE_TEST[@]}" logs --tail=50 wordpress || true
-	exit 1
+
+# Restore using parameterized targets (not primary names).
+export ACADEMY_COMPOSE_PROJECT="${PROJECT}"
+export ACADEMY_WP_VOLUME="${WP_VOL}"
+export ACADEMY_DB_VOLUME="${DB_VOL}"
+export ACADEMY_WP_SERVICE=wordpress
+export ACADEMY_DB_SERVICE=db
+# Re-load compose args for nested restore
+COMPOSE_ARGS=(--env-file .env -f compose.yaml -f "${OVERLAY}" -p "${PROJECT}")
+
+log "Restoring DB into drill volume only"
+db_exec mariadb -u root -e "DROP DATABASE IF EXISTS \`${MYSQL_DATABASE}\`; CREATE DATABASE \`${MYSQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%'; FLUSH PRIVILEGES;"
+gunzip -c "${SET_DIR}/database.sql.gz" | db_exec mariadb -u root "${MYSQL_DATABASE}"
+
+log "Restoring files into ${WP_VOL}"
+DOCKER_DIR="$(docker_host_path "${SET_DIR}")"
+MSYS_NO_PATHCONV=1 docker run --rm --memory=256m \
+	-v "${WP_VOL}:/var/www/html" \
+	-v "${DOCKER_DIR}:/backup:ro" \
+	alpine:3.20 \
+	sh -c "rm -rf /var/www/html/* /var/www/html/.[!.]* /var/www/html/..?* 2>/dev/null || true; tar -xzf /backup/files.tar.gz -C /var/www/html"
+
+docker compose "${COMPOSE_DRILL[@]}" up -d wordpress
+CODE=000
+for i in $(seq 1 30); do
+	CODE="$(curl -s -o /tmp/academy_drill_body.txt -w '%{http_code}' "http://127.0.0.1:${PORT}/" || true)"
+	log "  HTTP ${CODE}"
+	[[ "${CODE}" == "200" || "${CODE}" == "301" || "${CODE}" == "302" ]] && break
+	sleep 3
+done
+[[ "${CODE}" == "200" || "${CODE}" == "301" || "${CODE}" == "302" ]] || die "drill HTTP failed: ${CODE}"
+
+# Ensure we did not require primary volumes.
+if docker volume inspect academy_dan_wp_data >/dev/null 2>&1; then
+	log "NOTE: primary volume academy_dan_wp_data exists but was not used by this drill"
 fi
 
-# Safety assertion: production volume names still exist independently.
-docker volume inspect academy_dan_wp_data >/dev/null
-docker volume inspect academy_dan_restore_test_wp_data >/dev/null
-
-log "Cleaning isolated restore-test stack AND its volumes only..."
-docker compose "${COMPOSE_TEST[@]}" down -v
-
-log "RESTORE-TEST PASS (isolated volumes destroyed; production volumes untouched)"
+log "RESTORE-TEST PASS (disposable project ${PROJECT})"

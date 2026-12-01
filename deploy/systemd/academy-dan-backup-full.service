@@ -15,8 +15,9 @@ IOSchedulingPriority=7
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ProtectHome=true
+ProtectHome=read-only
 ReadWritePaths=/var/backups/academy_dan /opt/academy_dan
+ReadOnlyPaths=-/etc/academy_dan
 
 [Install]
 WantedBy=multi-user.target

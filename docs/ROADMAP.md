@@ -1,11 +1,18 @@
 # Roadmap
 
-## Phase 1.0 — Infrastructure Foundation (current)
+## Phase 1.0 — Infrastructure Foundation
 
 - Docker Compose WordPress + MariaDB; WP-CLI baseline; DR/rollback; RU ops docs.
 - Documented branding/design system and **MVP vs deferred** product decision.
-- **No** schedule MVP implementation, remote deploy, or `git push` in this phase.
-- Exit: Codex audit → Phase 1.1.
+- Codex audit at `93e91f0` → **REJECT** (P1/P2/P3 findings).
+
+## Phase 1.1.1 — Corrective implementation (current)
+
+- Safe dotenv loader; Git `100755` scripts; strict backup verify; quiesced paired sets.
+- Exact set restore; isolated drills; Apache protect-before-proxy + ACME webroot.
+- Atomic publish/retention; flock fix; offsite fail-closed; credential hygiene; pinned baseline + child theme; resource caps; rollback/docs/regression.
+- **No** schedule MVP, remote deploy, or `git push` in this phase.
+- Exit: Codex recheck → Phase 1.1 deploy go-ahead.
 
 ## Phase 1.1 — Controlled server deployment
 

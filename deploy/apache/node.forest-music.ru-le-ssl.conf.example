@@ -1,28 +1,19 @@
-# EXAMPLE HTTPS virtual host after Certbot issues a certificate for
-# node.forest-music.ru on THIS server (previous cert lived on another host —
-# issue a fresh certificate here; do not copy private keys between servers).
-#
-# Certbot (`certbot --apache -d node.forest-music.ru`) usually creates a similar
-# file automatically. Keep Proxy* and X-Forwarded-Proto settings intact.
-#
-# Example certificate paths (Certbot default layout):
-#   SSLCertificateFile      /etc/letsencrypt/live/node.forest-music.ru/fullchain.pem
-#   SSLCertificateKeyFile   /etc/letsencrypt/live/node.forest-music.ru/privkey.pem
+# HTTPS vhost example AFTER certbot webroot issuance on THIS server.
+# Keep ACME on :80; protect WordPress on :443 the same way (P1-07).
+# Access restriction MUST remain — noindex is not access control.
 
 <IfModule mod_ssl.c>
 <VirtualHost *:443>
 	ServerName node.forest-music.ru
 	ServerAdmin webmaster@localhost
 
+	# Same gate as HTTP — before any ProxyPass to WordPress.
+	Include /etc/apache2/sites-available/academy-dan-access-restriction.inc
+
 	ProxyPreserveHost On
 	ProxyPass / http://127.0.0.1:3030/
 	ProxyPassReverse / http://127.0.0.1:3030/
-
-	# Trusted edge proxy: Apache terminates TLS and marks the scheme for WP.
 	RequestHeader set X-Forwarded-Proto "https"
-
-	# Restrict unfinished test portal (IP allowlist and/or Basic Auth).
-	# Include /etc/apache2/sites-available/academy-dan-access-restriction.inc
 
 	ErrorLog ${APACHE_LOG_DIR}/node.forest-music.ru-ssl-error.log
 	CustomLog ${APACHE_LOG_DIR}/node.forest-music.ru-ssl-access.log combined
@@ -33,11 +24,3 @@
 	Include /etc/letsencrypt/options-ssl-apache.conf
 </VirtualHost>
 </IfModule>
-
-# HTTP → HTTPS redirect (Certbot often injects this into the :80 vhost).
-<VirtualHost *:80>
-	ServerName node.forest-music.ru
-	RewriteEngine on
-	RewriteCond %{HTTPS} !=on
-	RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
-</VirtualHost>

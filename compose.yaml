@@ -83,6 +83,8 @@ services:
       # Must-use bootstrap (locale helpers, noindex defaults). Read-only mount.
       - ./config/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
       - ./config/wordpress/php/uploads.ini:/usr/local/etc/php/conf.d/zz-academy-uploads.ini:ro
+      - ./config/wordpress/php/zzzz-academy-mpm.ini:/usr/local/etc/php/conf.d/zzzz-academy-mpm.ini:ro
+      - ./config/wordpress/apache/zzzz-academy-mpm.conf:/etc/apache2/conf-enabled/zzzz-academy-mpm.conf:ro
       - ./config/wordpress/academy-wp-config.php:/usr/local/etc/wordpress/academy-wp-config.php:ro
     networks:
       - academy_dan_net
@@ -99,7 +101,7 @@ services:
       timeout: 5s
       retries: 10
       start_period: 60s
-    # ~512 MiB for Apache+PHP under light editorial load on shared host.
+    # Shared 3.8 GiB host with six other apps — keep WP under 512 MiB steady.
     deploy:
       resources:
         limits:
@@ -151,12 +153,12 @@ services:
 
 networks:
   academy_dan_net:
-    name: academy_dan_net
+    name: ${ACADEMY_NETWORK:-academy_dan_net}
     driver: bridge
     # Isolated project network; do not attach other stacks here.
 
 volumes:
   wp_data:
-    name: academy_dan_wp_data
+    name: ${ACADEMY_WP_VOLUME:-academy_dan_wp_data}
   db_data:
-    name: academy_dan_db_data
+    name: ${ACADEMY_DB_VOLUME:-academy_dan_db_data}

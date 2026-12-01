@@ -1,31 +1,13 @@
-# Access restriction snippet for the unfinished Academy Dan test portal.
-# Copy to e.g. /etc/apache2/sites-available/academy-dan-access-restriction.inc
-# and Include it from both HTTP and HTTPS vhosts.
+# REQUIRED access restriction for unfinished / protected Academy Dan portal.
+# Install as: /etc/apache2/sites-available/academy-dan-access-restriction.inc
 #
-# Prefer IP allowlisting for staff networks; Basic Auth is a second layer.
-# Do not commit real passwords or production htpasswd files to Git.
-
-# --- Option A: IP allowlist (Apache 2.4) ---
-# <Location />
-# 	Require ip 203.0.113.10
-# 	Require ip 198.51.100.0/24
-# </Location>
-
-# --- Option B: Basic Auth ---
-# Create htpasswd OUTSIDE the web root, e.g.:
 #   sudo htpasswd -c /etc/apache2/htpasswd-academy-dan editor
-# <Location />
-# 	AuthType Basic
-# 	AuthName "Academy Dan test portal"
-# 	AuthUserFile /etc/apache2/htpasswd-academy-dan
-# 	Require valid-user
-# </Location>
+#   sudo chmod 640 /etc/apache2/htpasswd-academy-dan
 
-# --- Option C: allowlist OR auth ---
-# <Location />
-# 	AuthType Basic
-# 	AuthName "Academy Dan test portal"
-# 	AuthUserFile /etc/apache2/htpasswd-academy-dan
-# 	Require ip 203.0.113.10
-# 	Require valid-user
-# </Location>
+<Location />
+	AuthType Basic
+	AuthName "Academy Dan protected portal"
+	AuthUserFile /etc/apache2/htpasswd-academy-dan
+	# Require ip 203.0.113.10
+	Require valid-user
+</Location>

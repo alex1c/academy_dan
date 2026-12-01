@@ -3,24 +3,37 @@
 ## Principles
 
 - Store backups in `/var/backups/academy_dan/` (outside git and web root).
-- Directory mode `700` on the server; never publish via Apache.
-- SHA-256 sidecars next to artifacts; verify before restore.
-- Exclusive lock prevents overlapping backup jobs.
-- Free-space gate (`BACKUP_MIN_FREE_MB`, default 2048).
-- Logs under `/var/backups/academy_dan/logs/`.
+- Directory mode `700`; archive/sidecar mode `600`; ops scripts use `umask 077`.
+- **Backup sets** under `BACKUP_SETS` (`…/sets/<set_id>/`) are the only restore unit.
+- Each set contains `database.sql.gz`, `files.tar.gz`, `.sha256` sidecars, and `manifest.env`.
+- Incomplete / failed staging under `…/staging/` is deleted and never eligible for restore or retention.
+- SHA-256, gzip, full tar extract, path safety, and manifest pairing are mandatory (`verify-backup.sh`).
+- Exclusive lock (`flock`, lock file is **never unlinked**) prevents overlapping backup/restore/update jobs.
+- Free-space gate on staging **and** storage (`BACKUP_MIN_FREE_MB`, default 2048).
+- Restores require `ACADEMY_CONFIRM=YES`, assert Academy Dan volume ownership, and refuse mixed sets.
 - Never use `docker compose down -v` in routine updates.
-- Restores require `ACADEMY_CONFIRM=YES` and affect **Academy Dan only**.
+- Encrypt external/offsite copies at rest (rclone crypt, LUKS volume, or provider SSE) — configure only on the server.
+
+## Consistency (paired backups)
+
+For `full` and `pre-upgrade`, WordPress is **quiesced** (compose stop) while DB dump + files tar run, then started again (success or failure).
+
+| Claim | Status |
+|-------|--------|
+| MariaDB `--single-transaction` alone guarantees DB↔files consistency | **False — do not claim this** |
+| Quiesced WP + dump/tar while WP stopped | **Used here** for this small portal |
+| Expected downtime | Short stop of WordPress only (typically under a few minutes at this size) |
+
+`db`-only jobs do **not** quiesce WP (point-in-time DB). Authoritative DR restore uses a **complete set** from `full` / `pre-upgrade`.
 
 ## Schedule
 
 | Job | Script mode | systemd unit | Cadence |
 |-----|-------------|--------------|---------|
 | MariaDB | `db` | `academy-dan-backup-db.timer` | every 4 hours |
-| WordPress files | `files` | `academy-dan-backup-files.timer` | daily |
+| WordPress files | `files` | `academy-dan-backup-files.timer` | daily (quiesced) |
 | Full pair | `full` | `academy-dan-backup-full.timer` | weekly |
 | Pre-upgrade | `pre-upgrade` | manual / `pre-upgrade-backup.sh` | before WP/theme/plugin/DB changes |
-
-Install units from `deploy/systemd/` (see README there).
 
 ## Orchestrator
 
@@ -31,48 +44,63 @@ Install units from `deploy/systemd/` (see README there).
 ./scripts/backup-run.sh pre-upgrade
 ```
 
-Features: lock, free-space check, dump/tar, `verify-backup.sh`, rotation, optional offsite sync.
+## Retention
 
-## Retention defaults
+| Class | Keep (newest) | Env |
+|-------|---------------|-----|
+| DB dumps | 42 | `BACKUP_KEEP_DB` |
+| File tars | 14 | `BACKUP_KEEP_FILES` |
+| Full sets | 4 | `BACKUP_KEEP_FULL` |
+| Pre-upgrade sets | 10 | `BACKUP_KEEP_PREUPDATE` |
 
-| Class | Keep (newest) | Env override |
-|-------|---------------|--------------|
-| DB | 42 | `BACKUP_KEEP_DB` |
-| Files | 14 | `BACKUP_KEEP_FILES` |
-| Full | 4 | `BACKUP_KEEP_FULL` |
-| Pre-upgrade | 10 | `BACKUP_KEEP_PREUPDATE` |
+Values `< 1` are rejected. Rotation never deletes the **last** complete recoverable set.
 
-## Offsite storage (no credentials in Git)
+## Offsite (optional)
 
 ```env
 BACKUP_OFFSITE_ENABLED=1
-BACKUP_OFFSITE_METHOD=rclone   # or rsync
+BACKUP_OFFSITE_METHOD=rclone
 BACKUP_RCLONE_REMOTE=academy_dan_offsite:academy_dan
-RCLONE_CONFIG=/root/.config/rclone/rclone.conf
-# or
-BACKUP_RSYNC_TARGET=backup@host:/data/academy_dan
+RCLONE_CONFIG=/etc/academy_dan/rclone.conf
 ```
 
-Configure rclone/SSH keys only on the server. `scripts/backup-offsite-sync.sh` never expects secrets inside the repository.
+Keep `BACKUP_OFFSITE_ENABLED=0` until configured. Transfer failure → exit `5`, local set kept, failure logged to `logs/failures.log`. systemd uses `ProtectHome=read-only` and `ReadOnlyPaths=-/etc/academy_dan` (prefer config under `/etc/academy_dan`, not only `/root`).
 
-## Restore (paired)
+## Restore (exact, set-based)
 
 ```bash
-ACADEMY_CONFIRM=YES ./scripts/restore-consistent.sh \
-  /var/backups/academy_dan/full/academy_dan_full_STAMP.sql.gz \
-  /var/backups/academy_dan/full/academy_dan_full_STAMP.tar.gz
+ACADEMY_CONFIRM=YES ./scripts/restore-consistent.sh --set /var/backups/academy_dan/sets/<set_id>
 ```
 
-Creates a pre-restore safety backup automatically.
+Flow: verify set → pre-restore safety backup → `RECOVERY_IN_PROGRESS` flag → stop WP → replace files → `DROP`/`CREATE` database → import → start WP → clear flag.
+
+Failed restore leaves the flag and keeps WordPress stopped so a partial portal is not public.
+
+`restore-db.sh` / `restore-files.sh` / `rollback-wp-update.sh` all require `--set` (no loose-dump bypass).
+
+## Interrupted restore
+
+1. Check `/var/backups/academy_dan/RECOVERY_IN_PROGRESS` and `logs/restore-state.log`.
+2. Keep public proxy restricted; do not mark the portal healthy.
+3. Re-run restore from a known-good set, or restore the automatic pre-restore safety set.
 
 ## Isolated restore drill
 
 ```bash
-./scripts/test-restore-isolated.sh
+./scripts/test-restore-isolated.sh --set /path/to/sets/<set_id>
 ```
 
-Uses `compose.restore-test.yaml` and volumes `academy_dan_restore_test_*` only, then destroys **those** volumes. Production `academy_dan_*` volumes stay untouched.
+Creates disposable `academy_dan_drill_*` project/network/volumes/loopback port. Never starts or clears the primary stack. Cleanup removes only drill-created resources.
 
-## UpdraftPlus vs server backups
+## Recovering deployment secrets
 
-UpdraftPlus (free) is installed for convenience inside wp-admin. **Authoritative** disaster recovery is the host-level `/var/backups/academy_dan` pipeline.
+Backups cover WordPress files + DB. Separately secure (encrypted offsite / offline):
+
+- Server `.env`
+- Apache htpasswd / access-restriction include
+- Bind-mounted `config/wordpress/*` if customized outside git
+- TLS private keys and rclone/SSH credentials
+
+## UpdraftPlus vs host backups
+
+UpdraftPlus (free, pinned) is optional in-wp convenience. **Authoritative** DR is the host `/var/backups/academy_dan` set pipeline. Updates must run `./scripts/pre-upgrade-backup.sh` first — do not bypass.

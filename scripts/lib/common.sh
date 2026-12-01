@@ -2,6 +2,9 @@
 # Shared helpers for Academy Dan maintenance scripts.
 # shellcheck shell=bash
 
+# Sensitive-data umask: owner-only files by default in ops scripts.
+umask 077
+
 log() {
 	printf '[academy_dan] %s\n' "$*"
 }
@@ -10,28 +13,72 @@ ts() {
 	date +%Y%m%d_%H%M%S
 }
 
+die() {
+	echo "ERROR: $*" >&2
+	exit 1
+}
+
 require_compose() {
-	if ! command -v docker >/dev/null 2>&1; then
-		echo "docker is required" >&2
-		exit 1
-	fi
-	if ! docker compose version >/dev/null 2>&1; then
-		echo "docker compose is required" >&2
-		exit 1
-	fi
+	command -v docker >/dev/null 2>&1 || die "docker is required"
+	docker compose version >/dev/null 2>&1 || die "docker compose is required"
+}
+
+# ---------------------------------------------------------------------------
+# P1-01: Safe dotenv loader (Compose-compatible KEY=VALUE, no shell execution)
+# ---------------------------------------------------------------------------
+# Contract:
+# - Lines: KEY=VALUE, optional double/single quotes around VALUE
+# - Comments (#) and blank lines allowed
+# - No export/, no $(...), no backticks evaluated
+# - Spaces inside quoted values are preserved
+# - Unquoted VALUE must not contain spaces
+# - Dollar signs are literal (not expanded)
+load_env_file() {
+	local file="$1"
+	local line key val
+	local lineno=0
+
+	[[ -f "${file}" ]] || die "env file not found: ${file}"
+
+	while IFS= read -r line || [[ -n "${line}" ]]; do
+		lineno=$((lineno + 1))
+		# Trim CR from Windows checkouts
+		line="${line%$'\r'}"
+		[[ -z "${line}" ]] && continue
+		[[ "${line}" =~ ^[[:space:]]*# ]] && continue
+		[[ "${line}" =~ ^[[:space:]]*$ ]] && continue
+
+		if [[ ! "${line}" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
+			die "invalid env syntax at ${file}:${lineno} (expected KEY=VALUE)"
+		fi
+		key="${BASH_REMATCH[1]}"
+		val="${BASH_REMATCH[2]}"
+
+		# Strip one matching quote pair (Compose-style).
+		if [[ "${val}" =~ ^\"(.*)\"$ ]]; then
+			val="${BASH_REMATCH[1]}"
+		elif [[ "${val}" =~ ^\'(.*)\'$ ]]; then
+			val="${BASH_REMATCH[1]}"
+		elif [[ "${val}" =~ [[:space:]] ]]; then
+			die "unquoted value with spaces at ${file}:${lineno}; use KEY=\"value with spaces\""
+		fi
+
+		# Reject active command substitution markers in values.
+		if [[ "${val}" == *'$('* || "${val}" == *'`'* ]]; then
+			die "refusing shell-like value at ${file}:${lineno}"
+		fi
+
+		printf -v "${key}" '%s' "${val}"
+		export "${key?}"
+	done < "${file}"
 }
 
 load_env() {
-	# Repo root is authoritative for local runs. Server .env may set
-	# COMPOSE_PROJECT_DIR=/opt/academy_dan — honor it only when that tree exists.
 	local repo_root
 	repo_root="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 	if [[ -f "${repo_root}/.env" ]]; then
-		set -a
-		# shellcheck disable=SC1091
-		source "${repo_root}/.env"
-		set +a
+		load_env_file "${repo_root}/.env"
 	fi
 
 	if [[ -n "${COMPOSE_PROJECT_DIR:-}" && -d "${COMPOSE_PROJECT_DIR}" && -f "${COMPOSE_PROJECT_DIR}/compose.yaml" ]]; then
@@ -41,22 +88,15 @@ load_env() {
 		cd "${COMPOSE_PROJECT_DIR}"
 	fi
 
-	if [[ ! -f .env ]]; then
-		echo "Missing .env in ${COMPOSE_PROJECT_DIR}" >&2
-		exit 1
-	fi
-
-	# Re-source from the selected project dir (may differ on the server).
-	set -a
-	# shellcheck disable=SC1091
-	source .env
-	set +a
+	[[ -f .env ]] || die "Missing .env in ${COMPOSE_PROJECT_DIR}"
+	load_env_file .env
 
 	BACKUP_ROOT="${BACKUP_ROOT:-/var/backups/academy_dan}"
-	# If BACKUP_ROOT is relative, resolve under the project directory.
 	if [[ "${BACKUP_ROOT}" != /* && "${BACKUP_ROOT}" != [A-Za-z]:* ]]; then
 		BACKUP_ROOT="${COMPOSE_PROJECT_DIR}/${BACKUP_ROOT}"
 	fi
+	BACKUP_STAGING="${BACKUP_STAGING:-${BACKUP_ROOT}/staging}"
+	BACKUP_SETS="${BACKUP_SETS:-${BACKUP_ROOT}/sets}"
 	BACKUP_LOG_DIR="${BACKUP_LOG_DIR:-${BACKUP_ROOT}/logs}"
 	BACKUP_LOCK_FILE="${BACKUP_LOCK_FILE:-${BACKUP_ROOT}/.academy_dan_backup.lock}"
 	BACKUP_MIN_FREE_MB="${BACKUP_MIN_FREE_MB:-2048}"
@@ -64,9 +104,27 @@ load_env() {
 	BACKUP_KEEP_FILES="${BACKUP_KEEP_FILES:-14}"
 	BACKUP_KEEP_FULL="${BACKUP_KEEP_FULL:-4}"
 	BACKUP_KEEP_PREUPDATE="${BACKUP_KEEP_PREUPDATE:-10}"
-	COMPOSE_ARGS=(--env-file .env -f compose.yaml)
+	BACKUP_KEEP_SETS="${BACKUP_KEEP_SETS:-${BACKUP_KEEP_FULL}}"
+
+	# Named resources — never hardcode only primary names in callers.
+	ACADEMY_COMPOSE_PROJECT="${ACADEMY_COMPOSE_PROJECT:-academy_dan}"
+	ACADEMY_WP_VOLUME="${ACADEMY_WP_VOLUME:-academy_dan_wp_data}"
+	ACADEMY_DB_VOLUME="${ACADEMY_DB_VOLUME:-academy_dan_db_data}"
+	ACADEMY_WP_SERVICE="${ACADEMY_WP_SERVICE:-wordpress}"
+	ACADEMY_DB_SERVICE="${ACADEMY_DB_SERVICE:-db}"
+	ACADEMY_NETWORK="${ACADEMY_NETWORK:-academy_dan_net}"
+
+	COMPOSE_ARGS=(--env-file .env -f compose.yaml -p "${ACADEMY_COMPOSE_PROJECT}")
+
+	# Reject unsafe retention zeros (P2-02).
+	for v in BACKUP_KEEP_DB BACKUP_KEEP_FILES BACKUP_KEEP_FULL BACKUP_KEEP_PREUPDATE BACKUP_KEEP_SETS; do
+		if [[ "${!v}" -lt 1 ]]; then
+			die "${v}=${!v} is unsafe; must be >= 1"
+		fi
+	done
 
 	: "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"
+	: "${MYSQL_USER:?MYSQL_USER is required}"
 	: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}"
 }
 
@@ -76,53 +134,40 @@ ensure_backup_dirs() {
 		"${BACKUP_ROOT}/files" \
 		"${BACKUP_ROOT}/full" \
 		"${BACKUP_ROOT}/pre-upgrade" \
+		"${BACKUP_SETS}" \
+		"${BACKUP_STAGING}" \
 		"${BACKUP_LOG_DIR}"
-
-	# Harden permissions: owner-only when running as root on the server.
-	if [[ "$(id -u)" -eq 0 ]]; then
-		chmod 700 "${BACKUP_ROOT}" || true
-		chmod 700 "${BACKUP_ROOT}/db" "${BACKUP_ROOT}/files" \
-			"${BACKUP_ROOT}/full" "${BACKUP_ROOT}/pre-upgrade" \
-			"${BACKUP_LOG_DIR}" || true
-	fi
-
-	case "${BACKUP_ROOT}" in
-		*/academy_dan/backups|*/academy_dan/backups/)
-			log "WARNING: BACKUP_ROOT is inside the repo (${BACKUP_ROOT}). Prefer /var/backups/academy_dan on servers."
-			;;
-	esac
+	chmod 700 "${BACKUP_ROOT}" 2>/dev/null || true
+	chmod 700 "${BACKUP_SETS}" "${BACKUP_STAGING}" "${BACKUP_LOG_DIR}" 2>/dev/null || true
 }
 
-# Append to the daily operations log under BACKUP_LOG_DIR.
 backup_log() {
 	local level="$1"
 	shift
+	mkdir -p "${BACKUP_LOG_DIR}"
 	local line
 	line="$(date -Iseconds) [${level}] $*"
 	printf '%s\n' "${line}" | tee -a "${BACKUP_LOG_DIR}/backup-$(date +%Y%m%d).log" >&2
 }
 
+# P2-09: check free space on staging AND final storage.
 require_free_space() {
-	local target="${1:-${BACKUP_ROOT}}"
 	local min_mb="${BACKUP_MIN_FREE_MB}"
-	local avail
-	# Portable-ish: df -Pm prints megabytes (GNU/Linux). Fall back if unavailable.
-	if ! avail="$(df -Pm "${target}" 2>/dev/null | awk 'NR==2 {print $4}')"; then
-		backup_log WARN "Could not determine free space for ${target}; continuing"
-		return 0
-	fi
-	if [[ -z "${avail}" ]]; then
-		backup_log WARN "Empty free-space reading for ${target}; continuing"
-		return 0
-	fi
-	if (( avail < min_mb )); then
-		backup_log ERROR "Insufficient free space: ${avail}MB available, need ${min_mb}MB at ${target}"
-		exit 2
-	fi
-	backup_log INFO "Free space OK: ${avail}MB available at ${target} (min ${min_mb}MB)"
+	local path avail
+	for path in "$@"; do
+		mkdir -p "${path}"
+		avail="$(df -Pm "${path}" 2>/dev/null | awk 'NR==2 {print $4}')" || {
+			backup_log WARN "Could not determine free space for ${path}"
+			continue
+		}
+		if [[ -n "${avail}" ]] && (( avail < min_mb )); then
+			backup_log ERROR "Insufficient free space on ${path}: ${avail}MB < ${min_mb}MB"
+			exit 2
+		fi
+		backup_log INFO "Free space OK on ${path}: ${avail:-unknown}MB (min ${min_mb}MB)"
+	done
 }
 
-# Convert a host path for `docker -v` under Git Bash / MSYS on Windows.
 docker_host_path() {
 	local p="$1"
 	if command -v cygpath >/dev/null 2>&1; then
@@ -140,9 +185,7 @@ docker_host_path() {
 	echo "$p"
 }
 
-# Exclusive lock so systemd timers / manual runs cannot overlap.
-# Prefers flock(1) on Linux; falls back to mkdir atomic lock elsewhere.
-# Set BACKUP_SKIP_LOCK=1 when a parent script already holds the lock.
+# P2-03: flock without unlinking the lock file (inode race fix).
 acquire_backup_lock() {
 	if [[ "${BACKUP_SKIP_LOCK:-0}" == "1" ]]; then
 		backup_log INFO "Skipping backup lock (BACKUP_SKIP_LOCK=1)"
@@ -152,28 +195,26 @@ acquire_backup_lock() {
 	ACADEMY_LOCK_KIND=""
 	ACADEMY_LOCKDIR=""
 	if command -v flock >/dev/null 2>&1; then
+		# Open/create lock file; never unlink it on exit.
 		exec 9>"${BACKUP_LOCK_FILE}"
 		if ! flock -n 9; then
-			backup_log ERROR "Another Academy Dan backup/restore process holds ${BACKUP_LOCK_FILE}"
+			backup_log ERROR "Another Academy Dan ops process holds ${BACKUP_LOCK_FILE}"
 			exit 3
 		fi
 		ACADEMY_LOCK_KIND="flock"
-		# shellcheck disable=SC2064
-		trap 'if [[ "${ACADEMY_LOCK_KIND:-}" == "flock" ]]; then flock -u 9; rm -f "${BACKUP_LOCK_FILE}" 2>/dev/null || true; fi' EXIT
+		trap 'if [[ "${ACADEMY_LOCK_KIND:-}" == "flock" ]]; then flock -u 9 || true; fi' EXIT
 	else
 		ACADEMY_LOCKDIR="${BACKUP_LOCK_FILE}.d"
 		if ! mkdir "${ACADEMY_LOCKDIR}" 2>/dev/null; then
-			backup_log ERROR "Another Academy Dan backup/restore process holds ${ACADEMY_LOCKDIR}"
+			backup_log ERROR "Another Academy Dan ops process holds ${ACADEMY_LOCKDIR}"
 			exit 3
 		fi
 		ACADEMY_LOCK_KIND="mkdir"
-		# shellcheck disable=SC2064
 		trap 'if [[ "${ACADEMY_LOCK_KIND:-}" == "mkdir" && -n "${ACADEMY_LOCKDIR:-}" ]]; then rmdir "${ACADEMY_LOCKDIR}" 2>/dev/null || true; fi' EXIT
 	fi
 	backup_log INFO "Acquired backup lock ${BACKUP_LOCK_FILE}"
 }
 
-# Destructive operations require an explicit typed confirmation.
 confirm_destructive() {
 	local action="$1"
 	if [[ "${ACADEMY_CONFIRM:-}" == "YES" ]]; then
@@ -185,30 +226,66 @@ confirm_destructive() {
 	exit 4
 }
 
-sha256_sidecar() {
+# Ensure we only touch volumes we own / expect.
+assert_volume_target() {
+	local vol="$1"
+	local expected_prefix="${2:-academy_dan}"
+	case "${vol}" in
+		"${expected_prefix}"*|academy_dan_restore_*|academy_dan_drill_*)
+			docker volume inspect "${vol}" >/dev/null 2>&1 || die "volume not found: ${vol}"
+			;;
+		*)
+			die "refusing volume outside Academy Dan naming: ${vol}"
+			;;
+	esac
+}
+
+sha256_file() {
 	local file="$1"
 	if command -v sha256sum >/dev/null 2>&1; then
-		sha256sum "${file}" > "${file}.sha256"
+		sha256sum "${file}" | awk '{print $1}'
 	else
-		shasum -a 256 "${file}" > "${file}.sha256"
+		shasum -a 256 "${file}" | awk '{print $1}'
 	fi
 }
 
-rotate_dir_keep() {
-	# Keep the newest N regular files (ignore .sha256 sidecars as primary keys).
-	local dir="$1"
-	local keep="$2"
-	local pattern="$3"
-	local count=0
-	local f
+sha256_sidecar() {
+	local file="$1"
+	local sum
+	sum="$(sha256_file "${file}")"
+	# Format compatible with sha256sum -c (basename path).
+	(
+		cd "$(dirname "${file}")"
+		printf '%s  %s\n' "${sum}" "$(basename "${file}")" > "$(basename "${file}").sha256"
+	)
+	chmod 600 "${file}" "${file}.sha256" 2>/dev/null || true
+}
 
-	mkdir -p "${dir}"
-	# Newest first.
-	while IFS= read -r f; do
-		count=$((count + 1))
-		if (( count > keep )); then
-			backup_log INFO "Rotation: removing ${f}"
-			rm -f "${f}" "${f}.sha256"
-		fi
-	done < <(find "${dir}" -maxdepth 1 -type f -name "${pattern}" | sort -r)
+# Run mariadb client tools inside db container without putting password on host argv.
+db_exec() {
+	# Usage: db_exec mariadb-dump|mariadb [args...]
+	docker compose "${COMPOSE_ARGS[@]}" exec -T "${ACADEMY_DB_SERVICE}" \
+		sh -c 'export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"; exec "$@"' sh "$@"
+}
+
+wp_was_running=0
+
+quiesce_wordpress() {
+	# P1-04: stop WP to freeze filesystem writes for paired backups.
+	wp_was_running=0
+	if docker compose "${COMPOSE_ARGS[@]}" ps --status running --services 2>/dev/null | grep -qx "${ACADEMY_WP_SERVICE}"; then
+		wp_was_running=1
+		backup_log WARN "Quiescing WordPress (expected short downtime for paired backup)..."
+		docker compose "${COMPOSE_ARGS[@]}" stop "${ACADEMY_WP_SERVICE}"
+	else
+		backup_log INFO "WordPress was not running; no quiesce needed"
+	fi
+}
+
+resume_wordpress() {
+	if [[ "${wp_was_running}" -eq 1 ]]; then
+		backup_log INFO "Resuming WordPress after backup/restore..."
+		docker compose "${COMPOSE_ARGS[@]}" start "${ACADEMY_WP_SERVICE}" || \
+			backup_log ERROR "Failed to resume WordPress — manual check required"
+	fi
 }

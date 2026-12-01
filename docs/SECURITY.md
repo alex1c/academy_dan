@@ -1,51 +1,56 @@
-# Security — Phase 1.0
+# Security — Academy Dan (Phase 1.1.1)
 
 ## Threat model (abbreviated)
 
 | Risk | Mitigation |
 |------|------------|
 | Public GitHub leak of secrets | `.env` gitignored; only `.env.example` with placeholders |
-| Accidental DB exposure | MariaDB has no host ports; only on `academy_dan_net` |
+| Accidental DB exposure | MariaDB has no host ports; only on project network |
 | Direct internet hit on app port | WordPress bound to `127.0.0.1:3030` |
+| Unconfigured WP installer public | Apache **access restriction Include before ProxyPass** (P1-07); ACME on webroot alias |
+| Noindex mistaken for access control | `blog_public=0` is SEO only — **not** access protection |
 | Container breakout convenience | `privileged: false`, `no-new-privileges`, no Docker socket |
 | XSS via theme file editor | `DISALLOW_FILE_EDIT` |
 | Debug info leakage | `WP_DEBUG*` off on server; `display_errors=Off` |
-| Search engines indexing staging | mu-plugin forces `blog_public=0` + robots Disallow when not production |
-| Unfinished portal discovery | Apache IP allowlist / Basic Auth snippet |
 | Shared-host collateral damage | Dedicated network/volumes/name prefix `academy_dan_*` |
-| Lost data | Host backups in `/var/backups/academy_dan` + offsite hook |
-| Overlapping backup corruption | Exclusive lock in `backup-run.sh` |
-| Accidental destructive restore | `ACADEMY_CONFIRM=YES` gate |
-| Backup theft via web | Backups outside web root; mode `700`; optional Apache deny snippet |
-| Weak staff accounts | Role separation + Wordfence 2FA + Simple History audit |
-| Privilege creep for dispatchers | User Role Editor + hardened `dispatcher` role |
+| Lost data | Host backup **sets** + optional offsite; encrypt offsite at rest |
+| Overlapping backup corruption | `flock` without unlinking lock file |
+| Accidental destructive restore | `ACADEMY_CONFIRM=YES` + volume ownership asserts |
+| Backup theft via web | Backups outside web root; mode `700`/`600`; `umask 077` |
+| Passwords in `ps`/history | DB via container `MYSQL_PWD`; WP admin via secret file mount |
+| Weak staff accounts | Role separation + Wordfence 2FA (operator-configured) + Simple History |
+| Privilege creep for dispatchers | Hardened `dispatcher` role (no install/update/manage_options) |
+
+## Environment loading (P1-01)
+
+Scripts use `load_env_file()` — Compose-compatible `KEY=VALUE`, quoted values for spaces, **no** `source .env`. Dollar signs are literal. See `.env.example`.
 
 ## Secrets handling
 
-- Create `.env` only on the machine that runs Compose.
-- Generate passwords with `openssl rand -base64 32` (or equivalent).
-- Never put real teacher/student datasets in the repository.
-- Offsite backup credentials live only in root-only host paths (`RCLONE_CONFIG`, SSH keys) — never in Git.
-- Never commit Certbot private keys or production `htpasswd` files.
+- Create `.env` only on the machine that runs Compose (`chmod 600`).
+- Generate passwords with `openssl rand -base64 32`.
+- WP admin: interactive prompt or `WP_ADMIN_PASSWORD_FILE` (mode `600`); unset env after write.
+- Offsite: `RCLONE_CONFIG=/etc/academy_dan/rclone.conf` preferred; never in Git.
+- Never commit Certbot private keys or production `htpasswd`.
+- Encrypt external backup storage (rclone crypt / LUKS / provider SSE).
+
+## Secure recovery of deployment metadata
+
+Store encrypted offline copies of: `.env`, Apache access-restriction include + htpasswd, customized bind mounts, TLS material, rclone/SSH credentials. WordPress backup sets alone are not sufficient to rebuild the host edge.
 
 ## Identity and access
 
-- No pre-created administrators and no default passwords in Compose/entrypoints.
-- Prefer unique admin usernames (not `admin`).
-- Enable Wordfence Login Security 2FA for administrators before go-live.
-- Dispatchers get content capabilities only (see `docs/WORDPRESS_BASELINE.md`).
-- Simple History remains active as the operational audit log.
+- No pre-created administrators in Compose.
+- Enable Wordfence Login Security 2FA for administrators before go-live (**configured**, not auto-enforced by install scripts).
+- Wordfence WAF learning mode → enabling is an operator step.
+- Dispatchers: content only (`docs/WORDPRESS_BASELINE.md`).
 
-## Proxy / HTTPS trust
+## Resource budget (shared ~3.8 GiB host)
 
-`X-Forwarded-Proto` is honored inside WordPress because the container is loopback-only and Apache is the trusted edge.
+Compose limits (steady-state intent): MariaDB ≤384MiB, WordPress ≤512MiB, WP-CLI ≤256MiB; Apache `MaxRequestWorkers 16`; PHP `memory_limit=192M`; backup helper containers `--memory=256m`. Do not invent production capacity numbers — measure on the target host.
 
-## What Phase 1.0 does not claim
+## What this phase does not claim
 
 - Full WAF/IDS beyond Wordfence + host Apache.
-- Guaranteed offsite replication until `BACKUP_OFFSITE_ENABLED=1` is configured on the server.
-- Schedule-domain authorization (future phase).
-
-## Incident notes
-
-If `.env` or a dump is ever committed: rotate all DB passwords immediately, purge Git history or treat the secret as burned, and restore from clean backups.
+- Guaranteed offsite replication until explicitly enabled.
+- Schedule-domain authorization (deferred).

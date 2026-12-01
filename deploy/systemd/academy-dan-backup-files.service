@@ -1,5 +1,5 @@
 [Unit]
-Description=Academy Dan WordPress files backup (daily)
+Description=Academy Dan WordPress files backup (daily, quiesced)
 Documentation=file:///opt/academy_dan/docs/BACKUP_RESTORE.md
 After=docker.service network-online.target
 Requires=docker.service
@@ -15,8 +15,9 @@ IOSchedulingPriority=7
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ProtectHome=true
+ProtectHome=read-only
 ReadWritePaths=/var/backups/academy_dan /opt/academy_dan
+ReadOnlyPaths=-/etc/academy_dan
 
 [Install]
 WantedBy=multi-user.target

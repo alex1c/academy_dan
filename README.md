@@ -2,7 +2,7 @@
 
 WordPress-based portal foundation for the Maritime Technical Academy named after Admiral D. N. Senyavin schedule site.
 
-Phase **1.0** delivers Docker Compose infrastructure, WP-CLI baseline (Kadence + free security/ops plugins), host backup/DR with systemd timers, rollback playbooks, and Russian operator guides. Schedule business logic is deferred.
+Phase **1.1.1** corrective delivery: Docker Compose infrastructure, pinned WP-CLI baseline (Kadence + child theme + free plugins), host backup/DR with atomic sets and systemd timers, rollback playbooks, and Russian operator guides. Schedule business logic is deferred.
 
 Production/test domain (future deploy): [https://node.forest-music.ru](https://node.forest-music.ru)
 
@@ -61,10 +61,12 @@ Do **not** use `docker compose down -v` unless you intend to delete volumes.
 ./scripts/check-compose.sh
 ./scripts/check-secrets.sh
 ./scripts/smoke-test.sh
-./scripts/test-restore-isolated.sh
+./tests/regression/run-phase-1.1.1.sh
+# Isolated drill requires a verified set:
+# ./scripts/test-restore-isolated.sh --set /path/to/sets/<set_id>
 ```
 
 ## Status
 
-**Phase 1.0 — READY FOR CODEX REVIEW.**  
-No remote deploy and no `git push` until independent audit.
+**Phase 1.1.1 — READY FOR CODEX RECHECK.**  
+No remote deploy and no `git push` until independent re-audit.

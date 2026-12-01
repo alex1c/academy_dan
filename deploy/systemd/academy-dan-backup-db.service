@@ -19,8 +19,11 @@ IOSchedulingPriority=7
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ProtectHome=true
+# read-only (not true): allows reading rclone/SSH config under /root when needed (P2-04).
+ProtectHome=read-only
 ReadWritePaths=/var/backups/academy_dan /opt/academy_dan
+# Preferred offsite credential path (create on server; never in Git):
+ReadOnlyPaths=-/etc/academy_dan
 
 [Install]
 WantedBy=multi-user.target
