@@ -9,14 +9,19 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-$entities = academy_dan_demo_entities();
+$entities = function_exists('ads_public_directories')
+	? ads_public_directories()
+	: (class_exists('ADS_Public') ? ADS_Public::directories_payload() : academy_dan_demo_entities());
+$finder_hint = class_exists('ADS_Public')
+	? __('Выберите тип и запись — откроется опубликованное расписание.', 'academy-dan-child')
+	: __('Список демонстрационный.', 'academy-dan-child');
 ?>
 <section class="ad-section ad-section--finder" aria-labelledby="ad-quick-title">
 	<div class="ad-shell">
 		<div class="ad-section__head">
 			<div>
 				<h2 id="ad-quick-title"><?php esc_html_e('Найти расписание', 'academy-dan-child'); ?></h2>
-				<p><?php esc_html_e('Выберите тип и нужную запись — откроется демонстрационное расписание.', 'academy-dan-child'); ?></p>
+				<p><?php echo esc_html(class_exists('ADS_Public') ? __('Выберите тип и нужную запись — откроется расписание.', 'academy-dan-child') : __('Выберите тип и нужную запись — откроется демонстрационное расписание.', 'academy-dan-child')); ?></p>
 			</div>
 		</div>
 
@@ -57,7 +62,7 @@ $entities = academy_dan_demo_entities();
 						<?php esc_html_e('К расписанию', 'academy-dan-child'); ?>
 					</button>
 				</div>
-				<p class="ad-finder__hint"><?php esc_html_e('Список демонстрационный.', 'academy-dan-child'); ?></p>
+				<p class="ad-finder__hint"><?php echo esc_html($finder_hint); ?></p>
 			</form>
 		</div>
 	</div>

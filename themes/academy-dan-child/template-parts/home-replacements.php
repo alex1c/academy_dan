@@ -9,7 +9,8 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-$items = academy_dan_demo_replacements();
+$items = class_exists('ADS_Public') ? ADS_Public::replacements_payload() : academy_dan_demo_replacements();
+$from_plugin = class_exists('ADS_Public');
 ?>
 <section class="ad-section ad-section--muted" aria-labelledby="ad-repl-title">
 	<div class="ad-shell">
@@ -48,9 +49,11 @@ $items = academy_dan_demo_replacements();
 					</article>
 				<?php endforeach; ?>
 			</div>
-			<p class="ad-finder__hint" style="margin-top:1rem;">
-				<?php esc_html_e('Примеры демонстрационные и не относятся к официальному расписанию.', 'academy-dan-child'); ?>
-			</p>
+			<?php if (!$from_plugin) : ?>
+				<p class="ad-finder__hint" style="margin-top:1rem;">
+					<?php esc_html_e('Примеры демонстрационные и не относятся к официальному расписанию.', 'academy-dan-child'); ?>
+				</p>
+			<?php endif; ?>
 		<?php endif; ?>
 	</div>
 </section>

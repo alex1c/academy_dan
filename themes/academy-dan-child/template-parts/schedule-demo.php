@@ -1,12 +1,18 @@
 <?php
 /**
- * Interactive schedule demo shell — fixtures only, no business engine.
+ * Schedule surface — live plugin when active, otherwise labelled demo fixtures.
  *
  * @package AcademyDanChild
  */
 
 if (!defined('ABSPATH')) {
 	exit;
+}
+
+// Prefer the independent schedule plugin (no theme business logic).
+if (shortcode_exists('academy_dan_schedule')) {
+	echo do_shortcode('[academy_dan_schedule]');
+	return;
 }
 
 $payload = academy_dan_demo_schedule_payload();
