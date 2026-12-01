@@ -94,3 +94,7 @@ docker-compose.override.yml
 tests/output/
 tests/artifacts/
 coverage/
+
+# Local backup drills / temp artifacts
+.tmp-backups/
+.tmp-compose*

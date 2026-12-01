@@ -3,8 +3,10 @@
 ## Phase 1.0 — Infrastructure Foundation (current)
 
 - Docker Compose WordPress + MariaDB with pins, healthchecks, limits, volumes.
-- `.env.example`, `.gitignore`, Apache/HTTPS templates, backup/restore scripts.
-- Documentation set and local validation.
+- WP-CLI baseline (Kadence, UpdraftPlus, Wordfence, User Role Editor, Simple History).
+- Independent backup/DR pipeline + systemd timers + isolated restore drill.
+- Rollback playbooks with confirmation gates.
+- Russian operator guides; security/admin model (roles, 2FA, audit log).
 - **No remote deployment** in this phase.
 - Exit criterion: independent Codex audit → then controlled server deploy in 1.1.
 
@@ -14,29 +16,35 @@
 - Create `.env` with unique secrets on the server only.
 - Start Compose stack; configure Apache vhost; issue Let’s Encrypt cert on this host.
 - Restrict unfinished portal; verify HTTP→HTTPS; verify cert renew dry-run.
-- First off-repo backup to `/var/backups/academy_dan`.
+- Enable systemd backup timers; first off-repo backup to `/var/backups/academy_dan`.
+- Optional offsite sync configuration (credentials only on server).
 
-## Phase 1.2 — WordPress hardening & baseline content
+## Phase 1.2 — WordPress hardening & baseline activation
 
-- Complete WP install via browser/WP-CLI (admin password chosen at install time).
-- Install Russian language pack; confirm Europe/Moscow.
-- Confirm `DISALLOW_FILE_EDIT`, noindex on staging, debug off.
-- Baseline roles for editors (no schedule plugin yet).
+- Complete WP install via WP-CLI/browser (admin password at install time).
+- Run `wp-baseline-install.sh` / `wp-baseline-verify.sh`.
+- Enable Wordfence 2FA; confirm Simple History; confirm dispatcher role.
+- Russian language pack; Europe/Moscow; noindex on staging.
+
+## Phase 1.3 — Deferred WordPress tooling (optional)
+
+- WP Mail SMTP, WP Super Cache, Yoast SEO — evaluate and install only if needed.
 
 ## Phase 2.0 — Schedule domain (later)
 
-- Evaluate/integrate timetable solution (e.g. Ulcine Timetable) under separate decision.
+- Dedicated Ulcine (or alternative) test phase before production use.
 - Model rooms (~70), teachers (~50), groups (~27), one building.
-- Public read / authenticated edit.
-- Operational weekly schedule + change workflow.
+- Public read / authenticated edit for dispatchers.
+- **Mandatory:** change history, undo of individual operations, restore of a week version.
 
 ## Phase 3.0 — Productization
 
 - Generalize for other colleges/technical schools.
 - Multi-tenant or multi-campus considerations.
-- Automated backup scheduling and restore drills.
+- Automated restore drills on a cadence; backup monitoring alerts.
 
 ## Explicit non-goals until decided
 
 - Group merge / subgroup split features for the initial academy.
 - Buying licenses or modifying third-party timetable plugin code without a dedicated phase.
+- Elementor / unnecessary page builders.

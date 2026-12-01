@@ -1,0 +1,22 @@
+[Unit]
+Description=Academy Dan full backup (weekly files+DB pair)
+Documentation=file:///opt/academy_dan/docs/BACKUP_RESTORE.md
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/academy_dan
+EnvironmentFile=-/opt/academy_dan/.env
+ExecStart=/opt/academy_dan/scripts/backup-run.sh full
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/backups/academy_dan /opt/academy_dan
+
+[Install]
+WantedBy=multi-user.target

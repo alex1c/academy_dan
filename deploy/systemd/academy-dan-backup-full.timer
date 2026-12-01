@@ -1,0 +1,11 @@
+[Unit]
+Description=Timer — Academy Dan full backup weekly
+
+[Timer]
+OnCalendar=Sun *-*-* 03:15:00
+Persistent=true
+Unit=academy-dan-backup-full.service
+AccuracySec=15min
+
+[Install]
+WantedBy=timers.target

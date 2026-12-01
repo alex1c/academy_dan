@@ -1,0 +1,26 @@
+[Unit]
+Description=Academy Dan MariaDB backup (every 4 hours)
+Documentation=file:///opt/academy_dan/docs/BACKUP_RESTORE.md
+After=docker.service network-online.target
+Requires=docker.service
+# Do not pull in other unrelated project units.
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/academy_dan
+EnvironmentFile=-/opt/academy_dan/.env
+# Restrict to Academy Dan scripts only.
+ExecStart=/opt/academy_dan/scripts/backup-run.sh db
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+
+# Hardening (host-level; does not affect other sites' units).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/backups/academy_dan /opt/academy_dan
+
+[Install]
+WantedBy=multi-user.target

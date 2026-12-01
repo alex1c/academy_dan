@@ -1,5 +1,5 @@
 # Custom themes
 
-Place Academy Dan custom themes here in later phases.
+Phase 1.0 uses the free **Kadence** theme from wordpress.org via WP-CLI (`kadence`).
 
-Phase 1.0 ships infrastructure only. Theme work comes after the WordPress environment is audited and deployed.
+Do not vendor Kadence Pro or unrelated commercial themes in Git.

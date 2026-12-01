@@ -38,7 +38,9 @@ case "${FILE}" in
 	*.sql.gz)
 		log "Testing gzip stream and SQL header ..."
 		gunzip -t "${FILE}"
+		set +o pipefail
 		HEADER="$(gunzip -c "${FILE}" | head -n 5 || true)"
+		set -o pipefail
 		echo "${HEADER}"
 		echo "${HEADER}" | grep -qiE 'MariaDB|MySQL|dump' \
 			|| { echo "Unexpected SQL dump header" >&2; exit 1; }
@@ -46,7 +48,10 @@ case "${FILE}" in
 	*.tar.gz)
 		log "Testing tar.gz listing (first entries) ..."
 		gzip -t "${FILE}"
-		tar -tzf "${FILE}" | head -n 20
+		# Avoid SIGPIPE/pipefail failure when head closes the pipe early.
+		set +o pipefail
+		tar -tzf "${FILE}" | head -n 20 || true
+		set -o pipefail
 		;;
 	*)
 		echo "Unsupported extension; only checksum verified." >&2

@@ -1,0 +1,11 @@
+[Unit]
+Description=Timer — Academy Dan WordPress files backup daily
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+Unit=academy-dan-backup-files.service
+AccuracySec=10min
+
+[Install]
+WantedBy=timers.target

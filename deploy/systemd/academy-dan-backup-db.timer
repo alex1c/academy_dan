@@ -1,0 +1,12 @@
+[Unit]
+Description=Timer — Academy Dan MariaDB backup every 4 hours
+
+[Timer]
+OnCalendar=*-*-* 00/4:15:00
+Persistent=true
+Unit=academy-dan-backup-db.service
+# AccuracySec reduces wakeups on a shared VM.
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

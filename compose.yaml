@@ -112,6 +112,43 @@ services:
       - no-new-privileges:true
     privileged: false
 
+  # One-shot WP-CLI helper (not started by default).
+  # Usage: docker compose --profile cli run --rm wpcli <wp-args...>
+  # Or prefer scripts/wp.sh which sets a Debian-compatible www-data UID.
+  wpcli:
+    profiles: ["cli"]
+    image: wordpress:cli-2.12.0-php8.3
+    container_name: academy_dan_wpcli
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Writable home for WP-CLI cache when running as uid 33.
+      HOME: /tmp
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_TABLE_PREFIX: ${WORDPRESS_TABLE_PREFIX:-wp_}
+    volumes:
+      - wp_data:/var/www/html
+      - ./config/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ./config/wordpress/baseline:/baseline:ro
+    networks:
+      - academy_dan_net
+    # Match official wordpress:apache Debian www-data (uid/gid 33).
+    user: "33:33"
+    entrypoint: ["wp", "--path=/var/www/html"]
+    # No host ports; never privileged; no Docker socket.
+    privileged: false
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
 networks:
   academy_dan_net:
     name: academy_dan_net

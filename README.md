@@ -2,7 +2,7 @@
 
 WordPress-based portal foundation for the Maritime Technical Academy named after Admiral D. N. Senyavin schedule site.
 
-Phase **1.0** delivers a reproducible Docker Compose environment, security baseline, Apache/HTTPS templates, backup scripts, and documentation. Schedule business logic is intentionally deferred.
+Phase **1.0** delivers Docker Compose infrastructure, WP-CLI baseline (Kadence + free security/ops plugins), host backup/DR with systemd timers, rollback playbooks, and Russian operator guides. Schedule business logic is deferred.
 
 Production/test domain (future deploy): [https://node.forest-music.ru](https://node.forest-music.ru)
 
@@ -15,23 +15,20 @@ cd D:\petProject\academy_dan
 copy .env.example .env
 ```
 
-Edit `.env`:
-
-- Replace `CHANGE_ME_APP_DB_PASSWORD` and `CHANGE_ME_ROOT_DB_PASSWORD`.
-- Set `WP_HOME` and `WP_SITEURL` to `http://localhost:3030`.
-- Set `WP_ENVIRONMENT_TYPE=local`.
+Edit `.env`: replace `CHANGE_ME_*`, set `WP_HOME`/`WP_SITEURL` to `http://localhost:3030`, `WP_ENVIRONMENT_TYPE=local`.
 
 ```powershell
 docker compose --env-file .env -f compose.yaml -f compose.local.yaml up -d
 ```
 
-Open [http://localhost:3030](http://localhost:3030) and finish the WordPress installer (create your own admin password).
+Open [http://localhost:3030](http://localhost:3030), finish installer (own admin password), then (Git Bash/WSL):
 
-```powershell
-docker compose --env-file .env -f compose.yaml -f compose.local.yaml down
+```bash
+./scripts/wp-baseline-install.sh
+./scripts/wp-baseline-verify.sh
 ```
 
-Do **not** use `down -v` unless you intend to delete WordPress and database volumes.
+Do **not** use `docker compose down -v` unless you intend to delete volumes.
 
 ## Image versions
 
@@ -39,37 +36,23 @@ Do **not** use `down -v` unless you intend to delete WordPress and database volu
 |---------|-----|
 | WordPress | `wordpress:7.1.5-php8.3-apache` |
 | MariaDB | `mariadb:12.3.4` |
-
-## Resource limits
-
-Combined container memory limit **896 MiB** (WordPress 512 + MariaDB 384) for a shared ~3.8 GiB server. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Repository layout
-
-```
-compose.yaml / compose.local.yaml
-.env.example
-config/wordpress/     # mu-plugins + PHP ini
-deploy/apache/        # vhost templates (not live-applied in Phase 1.0)
-scripts/              # backup/restore + checks
-docs/                 # requirements, architecture, deploy, security
-plugins/ themes/      # placeholders for later phases
-tests/                # how to run infrastructure checks
-```
-
-WordPress core is **not** vendored in Git; it lives in Docker volume `academy_dan_wp_data`.
+| WP-CLI | `wordpress:cli-2.12.0-php8.3` |
 
 ## Documentation
 
 | Doc | Contents |
 |-----|----------|
-| [docs/PROJECT_REQUIREMENTS.md](docs/PROJECT_REQUIREMENTS.md) | Business/context requirements |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Runtime topology |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Phased plan |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Local + planned server steps |
-| [docs/SECURITY.md](docs/SECURITY.md) | Security baseline |
-| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backup/restore |
-| [AGENTS.md](AGENTS.md) | Instructions for AI/automation agents |
+| [docs/QUICK_START_RU.md](docs/QUICK_START_RU.md) | Быстрый старт для сотрудников |
+| [docs/ADMIN_GUIDE_RU.md](docs/ADMIN_GUIDE_RU.md) | Администрирование (роли, 2FA, обновления) |
+| [docs/RECOVERY_GUIDE_RU.md](docs/RECOVERY_GUIDE_RU.md) | Восстановление простым языком |
+| [docs/WORDPRESS_BASELINE.md](docs/WORDPRESS_BASELINE.md) | Theme/plugin matrix + WP-CLI |
+| [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md) | Backup/DR pipeline |
+| [docs/ROLLBACK.md](docs/ROLLBACK.md) | Rollback procedures |
+| [docs/PROJECT_REQUIREMENTS.md](docs/PROJECT_REQUIREMENTS.md) | Requirements |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Architecture |
+| [docs/SECURITY.md](docs/SECURITY.md) | Security |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Roadmap |
+| [AGENTS.md](AGENTS.md) | Agent rules |
 
 ## Checks
 
@@ -77,8 +60,9 @@ WordPress core is **not** vendored in Git; it lives in Docker volume `academy_da
 ./scripts/check-compose.sh
 ./scripts/check-secrets.sh
 ./scripts/smoke-test.sh
+./scripts/test-restore-isolated.sh
 ```
 
 ## Status
 
-Phase 1.0 targets **READY FOR CODEX REVIEW** after local validation. Remote deploy and `git push` wait for independent audit.
+Phase 1.0 (+ addendum) targets **READY FOR CODEX REVIEW**. No `git push` until audit.

@@ -1,0 +1,42 @@
+# Isolated restore-drill overlay — remaps named volumes away from production.
+# Usage is wrapped by scripts/test-restore-isolated.sh.
+#
+# Important: compose.yaml pins volume names (academy_dan_wp_data / academy_dan_db_data).
+# This file overrides those names so drills never write into live data.
+
+name: academy_dan_restore_test
+
+services:
+  db:
+    container_name: academy_dan_restore_test_db
+
+  wordpress:
+    container_name: academy_dan_restore_test_wordpress
+    # Compose concatenates ports by default; !override replaces the base mapping.
+    ports: !override
+      - "${WP_HOST_BIND:-127.0.0.1}:${RESTORE_TEST_HOST_PORT:-3031}:80"
+    environment:
+      WP_HOME: ${RESTORE_TEST_WP_HOME:-http://localhost:3031}
+      WP_SITEURL: ${RESTORE_TEST_WP_SITEURL:-http://localhost:3031}
+      WP_ENVIRONMENT_TYPE: local
+      ACADEMY_FORCE_SSL_ADMIN: "0"
+      WORDPRESS_CONFIG_EXTRA: |
+        require_once '/usr/local/etc/wordpress/academy-wp-config.php';
+    volumes:
+      - wp_data:/var/www/html
+      - ./config/wordpress/mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ./config/wordpress/php/uploads.ini:/usr/local/etc/php/conf.d/zz-academy-uploads.ini:ro
+      - ./config/wordpress/academy-wp-config.local.php:/usr/local/etc/wordpress/academy-wp-config.php:ro
+
+  wpcli:
+    container_name: academy_dan_restore_test_wpcli
+
+networks:
+  academy_dan_net:
+    name: academy_dan_restore_test_net
+
+volumes:
+  wp_data:
+    name: academy_dan_restore_test_wp_data
+  db_data:
+    name: academy_dan_restore_test_db_data

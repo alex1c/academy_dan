@@ -1,0 +1,6 @@
+# OPTIONAL defense-in-depth if anything ever aliases /var/backups into a vhost.
+# Normal Academy Dan layout keeps backups OUTSIDE the web root — preferred.
+#
+# <Directory /var/backups/academy_dan>
+# 	Require all denied
+# </Directory>

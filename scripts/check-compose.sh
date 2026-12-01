@@ -24,11 +24,11 @@ if [[ "${ENV_FILE}" == ".env.smoke" ]]; then
 		.env.example > .env.smoke
 fi
 
-echo "==> Rendering production compose"
-docker compose --env-file "${ENV_FILE}" -f compose.yaml config > /tmp/academy_prod.yaml
+echo "==> Rendering production compose (including cli profile)"
+docker compose --env-file "${ENV_FILE}" -f compose.yaml --profile cli config > /tmp/academy_prod.yaml
 
-echo "==> Rendering local compose"
-docker compose --env-file "${ENV_FILE}" -f compose.yaml -f compose.local.yaml config > /tmp/academy_local.yaml
+echo "==> Rendering local compose (including cli profile)"
+docker compose --env-file "${ENV_FILE}" -f compose.yaml -f compose.local.yaml --profile cli config > /tmp/academy_local.yaml
 
 assert_grep() {
 	local file="$1"
@@ -54,6 +54,7 @@ assert_not_grep() {
 
 assert_grep /tmp/academy_prod.yaml 'image:[[:space:]]*wordpress:7\.1\.5-php8\.3-apache' "WordPress image pinned"
 assert_grep /tmp/academy_prod.yaml 'image:[[:space:]]*mariadb:12\.3\.4' "MariaDB image pinned"
+assert_grep /tmp/academy_prod.yaml 'image:[[:space:]]*wordpress:cli-2\.12\.0-php8\.3' "WP-CLI image pinned"
 assert_grep /tmp/academy_prod.yaml 'academy_dan_net' "project network present"
 assert_grep /tmp/academy_prod.yaml 'academy_dan_wp_data' "wp volume present"
 assert_grep /tmp/academy_prod.yaml 'academy_dan_db_data' "db volume present"
