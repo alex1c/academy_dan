@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Strict backup verification (P1-03 / P2-01).
+# Strict backup verification (A1 / B1 / B2).
 # Usage:
 #   ./scripts/verify-backup.sh /path/to/file.sql.gz
 #   ./scripts/verify-backup.sh /path/to/files.tar.gz
@@ -22,20 +22,40 @@ verify_checksum() {
 	)
 }
 
+# A1: consume the FULL gunzip stream under pipefail (no SIGPIPE from head/grep -q).
 verify_sql_gz() {
 	local file="$1"
 	log "Verifying SQL dump ${file}"
 	verify_checksum "${file}"
 	gunzip -t "${file}"
-	# Require dump markers (reject plain-text gzip with valid sha).
+
+	local tmp
+	tmp="$(mktemp)"
+	# shellcheck disable=SC2064
+	trap 'rm -f "'"${tmp}"'"' RETURN
+	# Full decompress — validates complete gzip/SQL stream.
+	gunzip -c "${file}" > "${tmp}" || die "gunzip full decompress failed"
+
+	local nbytes
+	nbytes="$(wc -c < "${tmp}" | tr -d ' ')"
+	[[ "${nbytes}" -gt 100 ]] || die "SQL dump too small (${nbytes} bytes)"
+
+	# Header markers in first 40 lines (read without closing upstream early).
 	local heade
-	header="$(gunzip -c "${file}" | head -n 20)"
+	header="$(head -n 40 "${tmp}")"
 	echo "${header}" | grep -qiE 'MariaDB dump|MySQL dump|-- MariaDB|-- MySQL' \
 		|| die "SQL dump header invalid (not a MariaDB/MySQL dump)"
-	# Must contain CREATE TABLE somewhere
-	gunzip -c "${file}" | grep -qE '^CREATE TABLE' \
-		|| die "SQL dump missing CREATE TABLE"
-	log "SQL dump OK"
+
+	grep -qE '^CREATE TABLE' "${tmp}" || die "SQL dump missing CREATE TABLE"
+	# Truncation heuristic: dumps normally end with a completion comment or semicolon block.
+	local tailc
+	tailc="$(tail -n 5 "${tmp}")"
+	echo "${tailc}" | grep -qE 'Dump completed|COMPLETED|^--|^/\*|^SET |^COMMIT|^$' \
+		|| log "WARN: SQL dump tail did not match typical completion markers (continuing if CREATE TABLE present)"
+
+	rm -f "${tmp}"
+	trap - RETURN
+	log "SQL dump OK (${nbytes} bytes)"
 }
 
 verify_tar_gz() {
@@ -44,48 +64,19 @@ verify_tar_gz() {
 	verify_checksum "${file}"
 	gunzip -t "${file}"
 
-	# Full listing — do NOT suppress tar failures.
-	local listing
-	listing="$(tar -tzf "${file}")" || die "tar listing failed (corrupt or invalid archive)"
-
-	# Reject unsafe paths.
-	while IFS= read -r ent; do
-		[[ -z "${ent}" ]] && continue
-		case "${ent}" in
-			/*|*\.\./*|*\.\.)
-				die "unsafe archive path: ${ent}"
-				;;
-		esac
-		# Reject device/special — tar -t doesn't always show type; block known bad prefixes.
-		case "${ent}" in
-			dev/*|proc/*|sys/*)
-				die "dangerous archive entry: ${ent}"
-				;;
-		esac
-	done <<< "${listing}"
-
-	# Required WordPress contents.
-	echo "${listing}" | grep -qE '(^|/)wp-includes/' \
-		|| die "archive missing wp-includes/"
-	echo "${listing}" | grep -qE '(^|/)wp-admin/' \
-		|| die "archive missing wp-admin/"
-	echo "${listing}" | grep -qE '(^|/)wp-content/' \
-		|| die "archive missing wp-content/"
-	# wp-config.php may live as wp-config.php or be generated; require either config or sample+index
-	if ! echo "${listing}" | grep -qE '(^|/)wp-config\.php$'; then
-		echo "${listing}" | grep -qE '(^|/)index\.php$' \
-			|| die "archive missing index.php and wp-config.php"
+	# Prefer Python tarfile parser for link/device/path safety (B1).
+	local py="${SCRIPT_DIR}/lib/verify_tar.py"
+	if command -v python3 >/dev/null 2>&1; then
+		python3 "${py}" "${file}" || die "python tar verification failed"
+	elif command -v docker >/dev/null 2>&1; then
+		MSYS_NO_PATHCONV=1 docker run --rm --memory=256m \
+			-v "$(docker_host_path "$(cd "$(dirname "${file}")" && pwd)"):/a:ro" \
+			-v "$(docker_host_path "${py}"):/v.py:ro" \
+			python:3.12-alpine \
+			python /v.py "/a/$(basename "${file}")" || die "docker python tar verification failed"
+	else
+		die "python3 or docker required for strict tar verification"
 	fi
-
-	# Extract test into temp dir (non-destructive full structural check).
-	local tmp
-	tmp="$(mktemp -d)"
-	# shellcheck disable=SC2064
-	trap 'rm -rf "'"${tmp}"'"' RETURN
-	tar -xzf "${file}" -C "${tmp}" || die "tar extract failed"
-	[[ -d "${tmp}/wp-includes" || -d "${tmp}/./wp-includes" ]] || \
-		{ [[ -d "${tmp}/wp-includes" ]] || find "${tmp}" -type d -name wp-includes | grep -q .; } \
-		|| die "extracted tree missing wp-includes"
 	log "Tar archive OK"
 }
 
@@ -94,29 +85,28 @@ verify_set() {
 	local manifest="${set_dir}/manifest.env"
 	[[ -d "${set_dir}" ]] || die "backup set not found: ${set_dir}"
 	[[ -f "${manifest}" ]] || die "missing manifest.env in ${set_dir}"
-	load_env_file "${manifest}"
-	[[ "${status:-}" == "complete" ]] || die "backup set status is not complete (got '${status:-}')"
-	[[ -n "${set_id:-}" ]] || die "manifest missing set_id"
-	[[ -n "${db_file:-}" && -n "${files_file:-}" ]] || die "manifest missing db_file/files_file"
-	[[ -f "${set_dir}/${db_file}" ]] || die "missing ${db_file}"
-	[[ -f "${set_dir}/${files_file}" ]] || die "missing ${files_file}"
-	verify_sql_gz "${set_dir}/${db_file}"
-	verify_tar_gz "${set_dir}/${files_file}"
-	# Pairing / identity
+
+	# B2: strict schema — do NOT load_env_file into operational environment.
+	parse_backup_manifest "${manifest}"
+
+	local db_path="${set_dir}/${MANIFEST_db_file}"
+	local files_path="${set_dir}/${MANIFEST_files_file}"
+	[[ -f "${db_path}" ]] || die "missing ${MANIFEST_db_file}"
+	[[ -f "${files_path}" ]] || die "missing ${MANIFEST_files_file}"
+
+	verify_sql_gz "${db_path}"
+	verify_tar_gz "${files_path}"
+
 	local db_sum files_sum
-	db_sum="$(sha256_file "${set_dir}/${db_file}")"
-	files_sum="$(sha256_file "${set_dir}/${files_file}")"
-	[[ "${db_sum}" == "${db_sha256:-}" ]] || die "db checksum mismatch vs manifest"
-	[[ "${files_sum}" == "${files_sha256:-}" ]] || die "files checksum mismatch vs manifest"
-	log "Backup set ${set_id} OK"
+	db_sum="$(sha256_file "${db_path}")"
+	files_sum="$(sha256_file "${files_path}")"
+	[[ "${db_sum}" == "${MANIFEST_db_sha256}" ]] || die "db checksum mismatch vs manifest"
+	[[ "${files_sum}" == "${MANIFEST_files_sha256}" ]] || die "files checksum mismatch vs manifest"
+	log "Backup set ${MANIFEST_set_id} OK"
 }
 
 if [[ "${1:-}" == "--set" ]]; then
 	[[ -n "${2:-}" ]] || die "Usage: $0 --set /path/to/sets/<set_id>"
-	# load_env optional for logging paths
-	if [[ -n "${SCRIPT_DIR:-}" ]]; then
-		SCRIPT_DIR="${SCRIPT_DIR}"
-	fi
 	verify_set "$2"
 	exit 0
 fi

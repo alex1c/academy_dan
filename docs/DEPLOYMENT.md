@@ -1,6 +1,6 @@
 # Deployment guide
 
-Phase 1.1.1 prepares artifacts only. **Do not deploy to production until after Codex recheck and an explicit go-ahead.**
+Phase 1.1.3 prepares artifacts and proves local disposable backup/restore. **Do not deploy to production until after Codex recheck and an explicit go-ahead.**
 
 ## Server facts (reference)
 
@@ -20,7 +20,16 @@ Phase 1.1.1 prepares artifacts only. **Do not deploy to production until after C
 
 ## Environment contract
 
-Copy `.env.example` → `.env`. Quote values with spaces (`WP_SITE_TITLE="Academy Dan"`). Scripts use `load_env_file()` — never `source .env`. See P1-01 notes in `.env.example`.
+Copy `.env.example` → `.env`. Quote values with spaces (`WP_SITE_TITLE="Academy Dan"`). Scripts use `load_env_file()` — never `source .env`. **Dollar signs are rejected** so script parsing matches Compose (no shell expansion). See P1-01 / B7 notes in `.env.example`.
+
+Local disposable proof (Git Bash):
+
+```bash
+./scripts/dev/run-e2e.sh
+./tests/regression/run-failure-injection.sh
+./tests/apache/run-acme-auth-test.sh
+./tests/regression/test-linux-credentials.sh
+```
 
 ## Local development (Windows)
 

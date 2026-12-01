@@ -25,6 +25,9 @@ SCRIPT_DIR="${SCRIPT_DIR}"
 load_env
 
 "${SCRIPT_DIR}/verify-backup.sh" --set "${SET_DIR}"
+parse_backup_manifest "${SET_DIR}/manifest.env"
+DB_PATH="${SET_DIR}/${MANIFEST_db_file}"
+FILES_PATH="${SET_DIR}/${MANIFEST_files_file}"
 
 DRILL_ID="drill_$(date +%Y%m%d%H%M%S)_$$"
 PROJECT="academy_dan_${DRILL_ID}"
@@ -110,27 +113,44 @@ export ACADEMY_DB_SERVICE=db
 # Re-load compose args for nested restore
 COMPOSE_ARGS=(--env-file .env -f compose.yaml -f "${OVERLAY}" -p "${PROJECT}")
 
+[[ "${MANIFEST_db_name}" == "${MYSQL_DATABASE}" ]] || die "set db_name mismatch"
+
 log "Restoring DB into drill volume only"
 db_exec mariadb -u root -e "DROP DATABASE IF EXISTS \`${MYSQL_DATABASE}\`; CREATE DATABASE \`${MYSQL_DATABASE}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%'; FLUSH PRIVILEGES;"
-gunzip -c "${SET_DIR}/database.sql.gz" | db_exec mariadb -u root "${MYSQL_DATABASE}"
+gunzip -c "${DB_PATH}" | db_exec mariadb -u root "${MYSQL_DATABASE}"
 
-log "Restoring files into ${WP_VOL}"
-DOCKER_DIR="$(docker_host_path "${SET_DIR}")"
-MSYS_NO_PATHCONV=1 docker run --rm --memory=256m \
+log "Restoring files into ${WP_VOL} via validated in-container extract"
+# Extract straight into the volume (no /tmp/out + cp) to cut peak disk/RAM use.
+# Run inside Docker so Windows/Git-Bash host binds cannot hang the extract path.
+MSYS_NO_PATHCONV=1 docker run --rm --memory=768m --cpus=0.75 \
 	-v "${WP_VOL}:/var/www/html" \
-	-v "${DOCKER_DIR}:/backup:ro" \
-	alpine:3.20 \
-	sh -c "rm -rf /var/www/html/* /var/www/html/.[!.]* /var/www/html/..?* 2>/dev/null || true; tar -xzf /backup/files.tar.gz -C /var/www/html"
+	-v "$(docker_host_path "$(cd "$(dirname "${FILES_PATH}")" && pwd)"):/backup:ro" \
+	-v "$(docker_host_path "${SCRIPT_DIR}/lib/extract_tar.py"):/e.py:ro" \
+	python:3.12-alpine \
+	sh -c "rm -rf /var/www/html/* /var/www/html/.[!.]* /var/www/html/..?* 2>/dev/null || true; python /e.py /backup/$(basename "${FILES_PATH}") /var/www/html && chown -R 33:33 /var/www/html" \
+	|| die "validated file extract into drill volume failed"
 
-docker compose "${COMPOSE_DRILL[@]}" up -d wordpress
+log "Starting drill WordPress"
+docker compose "${COMPOSE_DRILL[@]}" up -d wordpress \
+	|| die "failed to start drill WordPress"
 CODE=000
-for i in $(seq 1 30); do
-	CODE="$(curl -s -o /tmp/academy_drill_body.txt -w '%{http_code}' "http://127.0.0.1:${PORT}/" || true)"
+for i in $(seq 1 60); do
+	CODE="$(curl -s -o /tmp/academy_drill_body.txt -w '%{http_code}' --max-time 5 "http://127.0.0.1:${PORT}/" || true)"
 	log "  HTTP ${CODE}"
-	[[ "${CODE}" == "200" || "${CODE}" == "301" || "${CODE}" == "302" ]] && break
+	# Local/drill stacks may answer 200 or redirect; 401 means Apache is up with a gate.
+	case "${CODE}" in
+		200|301|302|303|401) break ;;
+	esac
 	sleep 3
 done
-[[ "${CODE}" == "200" || "${CODE}" == "301" || "${CODE}" == "302" ]] || die "drill HTTP failed: ${CODE}"
+case "${CODE}" in
+	200|301|302|303|401) ;;
+	*)
+		docker compose "${COMPOSE_DRILL[@]}" ps || true
+		docker compose "${COMPOSE_DRILL[@]}" logs --tail=80 wordpress || true
+		die "drill HTTP failed: ${CODE}"
+		;;
+esac
 
 # Ensure we did not require primary volumes.
 if docker volume inspect academy_dan_wp_data >/dev/null 2>&1; then

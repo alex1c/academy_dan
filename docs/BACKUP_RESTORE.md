@@ -7,8 +7,8 @@
 - **Backup sets** under `BACKUP_SETS` (`…/sets/<set_id>/`) are the only restore unit.
 - Each set contains `database.sql.gz`, `files.tar.gz`, `.sha256` sidecars, and `manifest.env`.
 - Incomplete / failed staging under `…/staging/` is deleted and never eligible for restore or retention.
-- SHA-256, gzip, full tar extract, path safety, and manifest pairing are mandatory (`verify-backup.sh`).
-- Exclusive lock (`flock`, lock file is **never unlinked**) prevents overlapping backup/restore/update jobs.
+- SHA-256, gzip, **full SQL stream** verify (no `gunzip|head` under `pipefail`), Python `tarfile` path/link safety, and manifest pairing are mandatory (`verify-backup.sh` + `scripts/lib/verify_tar.py`).
+- Exclusive lock (`flock` when available; mkdir fallback; lock inode/dir is **never unlinked** on success path) covers backup/restore/update and mutating `wp.sh` verbs.
 - Free-space gate on staging **and** storage (`BACKUP_MIN_FREE_MB`, default 2048).
 - Restores require `ACADEMY_CONFIRM=YES`, assert Academy Dan volume ownership, and refuse mixed sets.
 - Never use `docker compose down -v` in routine updates.
@@ -83,6 +83,15 @@ Failed restore leaves the flag and keeps WordPress stopped so a partial portal i
 1. Check `/var/backups/academy_dan/RECOVERY_IN_PROGRESS` and `logs/restore-state.log`.
 2. Keep public proxy restricted; do not mark the portal healthy.
 3. Re-run restore from a known-good set, or restore the automatic pre-restore safety set.
+
+## Abandoned staging (uncatchable kill)
+
+If the host loses power or the process receives an uncatchable signal during backup:
+
+1. Inspect `BACKUP_ROOT/staging/` — treat anything there as **untrusted / incomplete**.
+2. Do **not** promote staging into `sets/` by hand.
+3. Delete abandoned staging directories after confirming no backup job holds the lock.
+4. Run a fresh `./scripts/backup-run.sh full` and `./scripts/verify-backup.sh --set …`.
 
 ## Isolated restore drill
 

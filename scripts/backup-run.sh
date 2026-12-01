@@ -3,8 +3,7 @@
 #
 # Usage: ./scripts/backup-run.sh {db|files|full|pre-upgrade}
 #
-# Expected downtime for full/pre-upgrade: WordPress stopped during dump+ta
-# (typically under a few minutes on this portal size).
+# Expected downtime for full/pre-upgrade/files: WordPress stopped during dump+tar.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,20 +24,31 @@ SET_ID="academy_dan_${MODE}_${STAMP}_$(openssl rand -hex 4 2>/dev/null || echo $
 STAGE="${BACKUP_STAGING}/${SET_ID}"
 PUBLISH=""
 FAILED=0
+BACKUP_SUCCESS=0
+BACKUP_STARTED_AT="$(date +%s)"
 
 cleanup_on_fail() {
 	local rc=$?
-	resume_wordpress || true
-	if [[ "${FAILED}" -ne 0 || "${rc}" -ne 0 ]]; then
+	# Always try to restore prior WP running state on failure paths.
+	if [[ "${BACKUP_SUCCESS}" -ne 1 && "${wp_was_running:-0}" -eq 1 ]]; then
+		docker compose "${COMPOSE_ARGS[@]}" start "${ACADEMY_WP_SERVICE}" 2>/dev/null || true
+	fi
+	if [[ "${BACKUP_SUCCESS}" -ne 1 ]]; then
 		backup_log ERROR "Backup failed (rc=${rc}); removing incomplete staging ${STAGE:-}"
-		rm -rf "${STAGE:-}" 2>/dev/null || true
-		# Notify mechanism without paid services: exit non-zero + flag file for monitoring.
+		if [[ -n "${STAGE:-}" && -d "${STAGE}" ]]; then
+			rm -rf "${STAGE}" 2>/dev/null || true
+		fi
 		mkdir -p "${BACKUP_LOG_DIR}"
-		echo "BACKUP_FAILED set=${SET_ID:-unknown} mode=${MODE} ts=$(date -Iseconds)" \
+		echo "BACKUP_FAILED set=${SET_ID:-unknown} mode=${MODE} ts=$(date -Iseconds) rc=${rc}" \
+			>> "${BACKUP_LOG_DIR}/failures.log"
+		echo "NOTE: if process was kill -9, inspect ${BACKUP_STAGING:-} for abandoned dirs and delete after confirm" \
 			>> "${BACKUP_LOG_DIR}/failures.log"
 	fi
 }
-trap cleanup_on_fail EXIT
+academy_push_exit_trap 'cleanup_on_fail'
+
+# SIGTERM → fail path with cleanup (B6).
+trap 'FAILED=1; backup_log ERROR "Received SIGTERM"; exit 143' TERM
 
 mkdir -p "${STAGE}"
 chmod 700 "${STAGE}"
@@ -48,7 +58,6 @@ backup_db_to() {
 	local tmp
 	tmp="$(mktemp)"
 	backup_log INFO "Dumping database '${MYSQL_DATABASE}' -> ${out}"
-	# Password via container env MYSQL_PWD — not on host argv (P2-05).
 	db_exec mariadb-dump \
 		--single-transaction \
 		--routines \
@@ -65,12 +74,14 @@ backup_db_to() {
 
 backup_files_to() {
 	local out="$1"
-	local base host_dir docker_di
+	local base host_dir docker_dir
 	base="$(basename "${out}")"
 	host_dir="$(cd "$(dirname "${out}")" && pwd)"
 	docker_dir="$(docker_host_path "${host_dir}")"
 	assert_volume_target "${ACADEMY_WP_VOLUME}"
 	backup_log INFO "Archiving WordPress files from volume ${ACADEMY_WP_VOLUME} -> ${out}"
+	# Create tar with regular files only semantics via GNU/BusyBox tar of the tree;
+	# validation uses Python tarfile (B1) before publish/restore.
 	MSYS_NO_PATHCONV=1 docker run --rm \
 		--memory=256m --cpus=0.5 \
 		-v "${ACADEMY_WP_VOLUME}:/var/www/html:ro" \
@@ -89,12 +100,13 @@ write_manifest() {
 	local files_path="$4"
 	local status="$5"
 	{
+		echo "schema_version=1"
 		echo "set_id=${SET_ID}"
 		echo "status=${status}"
 		echo "mode=${mode}"
 		echo "created_at=$(date -Iseconds)"
-		echo "db_file=$(basename "${db_path}")"
-		echo "files_file=$(basename "${files_path}")"
+		echo "db_file=database.sql.gz"
+		echo "files_file=files.tar.gz"
 		echo "db_sha256=$(sha256_file "${db_path}")"
 		echo "files_sha256=$(sha256_file "${files_path}")"
 		echo "wp_volume=${ACADEMY_WP_VOLUME}"
@@ -113,15 +125,20 @@ write_manifest() {
 publish_set() {
 	local final="${BACKUP_SETS}/${SET_ID}"
 	[[ ! -e "${final}" ]] || die "publish target already exists: ${final}"
-	# Atomic directory publish.
 	mv "${STAGE}" "${final}"
 	PUBLISH="${final}"
 	STAGE=""
 	backup_log INFO "Published backup set ${final}"
 }
 
+set_is_genuinely_recoverable() {
+	local d="$1"
+	[[ -f "${d}/manifest.env" ]] || return 1
+	# Must pass full verify — do not trust status=complete alone (B6).
+	"${SCRIPT_DIR}/verify-backup.sh" --set "${d}" >/dev/null 2>&1
+}
+
 rotate_sets() {
-	# Rotate complete sets only (atomic units). Optional mode filter (full|pre-upgrade).
 	local keep="${1}"
 	local mode_filter="${2:-}"
 	local count=0
@@ -132,15 +149,22 @@ rotate_sets() {
 		if [[ -n "${mode_filter}" ]] && ! grep -q "^mode=${mode_filter}$" "${d}/manifest.env" 2>/dev/null; then
 			continue
 		fi
+		# Only count genuinely verifiable sets toward retention.
+		if ! set_is_genuinely_recoverable "${d}"; then
+			backup_log WARN "Retention: skipping unverifiable set ${d}"
+			continue
+		fi
 		count=$((count + 1))
 		if (( count > keep )); then
-			# Never delete the last verified recoverable complete set in BACKUP_SETS.
-			local complete_left
-			complete_left="$(find "${BACKUP_SETS}" -mindepth 1 -maxdepth 1 -type d \
-				-exec sh -c 'grep -q "^status=complete$" "$1/manifest.env" 2>/dev/null' _ {} \; \
-				-print 2>/dev/null | wc -l | tr -d ' ')"
-			if [[ "${complete_left}" -le 1 ]]; then
-				backup_log WARN "Retention skipped — refusing to delete last complete backup set"
+			local recoverable_left=0
+			local x
+			while IFS= read -r x; do
+				if set_is_genuinely_recoverable "${x}"; then
+					recoverable_left=$((recoverable_left + 1))
+				fi
+			done < <(find "${BACKUP_SETS}" -mindepth 1 -maxdepth 1 -type d)
+			if [[ "${recoverable_left}" -le 1 ]]; then
+				backup_log WARN "Retention skipped — refusing to delete last verified recoverable set"
 				return 0
 			fi
 			backup_log INFO "Retention: removing set ${d}"
@@ -149,14 +173,12 @@ rotate_sets() {
 	done < <(find "${BACKUP_SETS}" -mindepth 1 -maxdepth 1 -type d | sort -r)
 }
 
-# Legacy single-artifact dirs kept for db-only / files-only schedules.
 rotate_dir_keep() {
 	local dir="$1" keep="$2" pattern="$3" count=0 f
 	while IFS= read -r f; do
 		count=$((count + 1))
 		if (( count > keep )); then
-			# Keep at least one verified artifact.
-			if (( count - keep >= 1 )) && [[ "$(find "${dir}" -maxdepth 1 -type f -name "${pattern}" | wc -l | tr -d ' ')" -le 1 ]]; then
+			if [[ "$(find "${dir}" -maxdepth 1 -type f -name "${pattern}" | wc -l | tr -d ' ')" -le 1 ]]; then
 				backup_log WARN "Retention skipped — last matching artifact preserved"
 				return 0
 			fi
@@ -183,11 +205,16 @@ case "${MODE}" in
 	full|pre-upgrade)
 		DB_OUT="${STAGE}/database.sql.gz"
 		FILES_OUT="${STAGE}/files.tar.gz"
-		# Incomplete until verified+published.
 		{
+			echo "schema_version=1"
 			echo "set_id=${SET_ID}"
 			echo "status=incomplete"
 			echo "mode=${MODE}"
+			echo "db_file=database.sql.gz"
+			echo "files_file=files.tar.gz"
+			echo "db_sha256=0000000000000000000000000000000000000000000000000000000000000000"
+			echo "files_sha256=0000000000000000000000000000000000000000000000000000000000000000"
+			echo "db_name=${MYSQL_DATABASE}"
 		} > "${STAGE}/manifest.env"
 		quiesce_wordpress
 		backup_db_to "${DB_OUT}"
@@ -197,7 +224,6 @@ case "${MODE}" in
 		resume_wordpress
 		wp_was_running=0
 		publish_set
-		# Also keep a convenience pointer under full/ or pre-upgrade/ for operators.
 		LINK_DIR="${BACKUP_ROOT}/full"
 		[[ "${MODE}" == "pre-upgrade" ]] && LINK_DIR="${BACKUP_ROOT}/pre-upgrade"
 		ln -sfn "${PUBLISH}" "${LINK_DIR}/${SET_ID}"
@@ -224,8 +250,8 @@ else
 	backup_log INFO "Offsite sync disabled (BACKUP_OFFSITE_ENABLED!=1)"
 fi
 
-backup_log INFO "Backup mode=${MODE} completed successfully"
-# Clear fail trap path
+BACKUP_ENDED_AT="$(date +%s)"
+backup_log INFO "Backup mode=${MODE} completed successfully duration_sec=$((BACKUP_ENDED_AT - BACKUP_STARTED_AT))"
+BACKUP_SUCCESS=1
 FAILED=0
-trap - EXIT
 resume_wordpress || true

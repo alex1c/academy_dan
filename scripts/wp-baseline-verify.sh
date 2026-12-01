@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify pinned baseline packages, child theme, and dispatcher caps (P2-06 / P3).
+# Verify pinned baseline packages, child theme, and dispatcher caps (A2/A3/P2-06/P3).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,7 +14,7 @@ MANIFEST="${COMPOSE_PROJECT_DIR}/config/wordpress/baseline/manifest.env"
 load_env_file "${MANIFEST}"
 
 wp() {
-	docker compose "${COMPOSE_ARGS[@]}" --profile cli run --rm --no-deps \
+	MSYS_NO_PATHCONV=1 docker compose "${COMPOSE_ARGS[@]}" --profile cli run --rm --no-deps \
 		-e HOME=/tmp wpcli "$@"
 }
 
@@ -33,27 +33,25 @@ if ! wp core is-installed >/dev/null 2>&1; then
 	exit 1
 fi
 
-ACTIVE_THEME="$(wp theme list --status=active --field=name | tr -d '\r')"
-# Allow either Kadence parent alone or approved child theme (P3).
-if [[ "${ACTIVE_THEME}" == "${BASELINE_CHILD_THEME_SLUG}" ]]; then
-	pass "active theme is approved child ${BASELINE_CHILD_THEME_SLUG}"
-	PARENT="$(wp theme get "${BASELINE_CHILD_THEME_SLUG}" --field=parent_theme 2>/dev/null | tr -d '\r' || true)"
-	# WP-CLI may expose Template via get; fall back to stylesheet header check.
-	if [[ -z "${PARENT}" || "${PARENT}" == "0" ]]; then
-		PARENT="$(wp eval 'echo wp_get_theme()->get_template();' | tr -d '\r')"
-	fi
+# A3: compare stylesheet SLUG, not display name/title.
+# WP-CLI theme list --field=name is the slug on some versions and the title on others;
+# always prefer get_stylesheet() for the canonical slug.
+ACTIVE_SLUG="$(wp eval 'echo wp_get_theme()->get_stylesheet();' | tr -d '\r' | tail -n 1)"
+
+if [[ "${ACTIVE_SLUG}" == "${BASELINE_CHILD_THEME_SLUG}" ]]; then
+	pass "active stylesheet slug is approved child ${BASELINE_CHILD_THEME_SLUG}"
+	PARENT="$(wp eval 'echo wp_get_theme()->get_template();' | tr -d '\r')"
 	if [[ "${PARENT}" != "${BASELINE_CHILD_THEME_PARENT}" && "${PARENT}" != "${BASELINE_THEME_SLUG}" ]]; then
 		fail "child theme parent is '${PARENT}', expected '${BASELINE_CHILD_THEME_PARENT}'"
 	else
-		pass "child parent template is ${PARENT}"
+		pass "child parent template slug is ${PARENT}"
 	fi
-elif [[ "${ACTIVE_THEME}" == "${BASELINE_THEME_SLUG}" ]]; then
-	pass "active theme is parent ${BASELINE_THEME_SLUG}"
+elif [[ "${ACTIVE_SLUG}" == "${BASELINE_THEME_SLUG}" ]]; then
+	pass "active stylesheet slug is parent ${BASELINE_THEME_SLUG}"
 else
-	fail "active theme is '${ACTIVE_THEME}', expected '${BASELINE_CHILD_THEME_SLUG}' or '${BASELINE_THEME_SLUG}'"
+	fail "active stylesheet is '${ACTIVE_SLUG}', expected '${BASELINE_CHILD_THEME_SLUG}' or '${BASELINE_THEME_SLUG}'"
 fi
 
-# Parent Kadence must be installed at pinned version (never modify upstream files).
 KADENCE_VER="$(wp theme get kadence --field=version 2>/dev/null | tr -d '\r' || true)"
 if [[ "${KADENCE_VER}" != "${BASELINE_THEME_VERSION}" ]]; then
 	fail "Kadence version='${KADENCE_VER}' expected '${BASELINE_THEME_VERSION}'"
@@ -85,7 +83,6 @@ for plugin in ${BASELINE_PLUGINS}; do
 	fi
 done
 
-# Deferred packages must remain absent.
 for banned in elementor wordpress-seo wp-super-cache wp-mail-smtp; do
 	if wp plugin is-installed "${banned}" >/dev/null 2>&1; then
 		fail "forbidden/deferred plugin installed: ${banned}"
@@ -98,9 +95,8 @@ if ! wp role exists "${BASELINE_DISPATCHER_ROLE}" >/dev/null 2>&1; then
 	fail "role ${BASELINE_DISPATCHER_ROLE} missing"
 else
 	pass "role ${BASELINE_DISPATCHER_ROLE} exists"
-	# Dispatcher must NOT retain install_plugins / manage_options.
 	CAPS="$(wp cap list "${BASELINE_DISPATCHER_ROLE}" | tr -d '\r' || true)"
-	for bad in install_plugins manage_options update_core; do
+	for bad in install_plugins manage_options update_core install_themes create_users edit_users delete_users promote_users; do
 		if echo "${CAPS}" | grep -qx "${bad}"; then
 			fail "dispatcher still has capability ${bad}"
 		else
@@ -112,7 +108,7 @@ fi
 echo "--- control plane distinction ---"
 echo "installed: packages present at pinned versions (checked above)"
 echo "configured: Wordfence 2FA/WAF and Updraft remotes require operator UI — NOT auto-enforced"
-echo "enforced: Apache Basic Auth/IP gate, blog_public=0/noindex mu-plugin, pre-upgrade backup gate"
+echo "enforced: Apache access gate, blog_public=0/noindex mu-plugin, pre-upgrade backup gate"
 
 if [[ "${FAIL}" -ne 0 ]]; then
 	exit 1

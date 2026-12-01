@@ -1,4 +1,4 @@
-# Security — Academy Dan (Phase 1.1.1)
+# Security — Academy Dan (Phase 1.1.3)
 
 ## Threat model (abbreviated)
 
@@ -21,18 +21,19 @@
 | Weak staff accounts | Role separation + Wordfence 2FA (operator-configured) + Simple History |
 | Privilege creep for dispatchers | Hardened `dispatcher` role (no install/update/manage_options) |
 
-## Environment loading (P1-01)
+## Environment loading (P1-01 / B7)
 
-Scripts use `load_env_file()` — Compose-compatible `KEY=VALUE`, quoted values for spaces, **no** `source .env`. Dollar signs are literal. See `.env.example`.
+Scripts use `load_env_file()` — Compose-compatible `KEY=VALUE`, quoted values for spaces, **no** `source .env`, **no** shell execution. Values containing `$` are **rejected** so scripts and Compose stay equivalent. See `.env.example`.
 
 ## Secrets handling
 
 - Create `.env` only on the machine that runs Compose (`chmod 600`).
 - Generate passwords with `openssl rand -base64 32`.
-- WP admin: interactive prompt or `WP_ADMIN_PASSWORD_FILE` (mode `600`); unset env after write.
+- WP admin: `WP_ADMIN_PASSWORD_FILE` preferred; installer copies the secret onto a Docker volume as uid `33` mode `400`, wipes the host temp file, and never puts the password on Compose argv.
 - Offsite: `RCLONE_CONFIG=/etc/academy_dan/rclone.conf` preferred; never in Git.
 - Never commit Certbot private keys or production `htpasswd`.
 - Encrypt external backup storage (rclone crypt / LUKS / provider SSE).
+- Backup manifests are parsed as untrusted data (whitelist schema); they cannot retarget volumes, projects, or credentials.
 
 ## Secure recovery of deployment metadata
 
@@ -51,6 +52,7 @@ Compose limits (steady-state intent): MariaDB ≤384MiB, WordPress ≤512MiB, WP
 
 ## What this phase does not claim
 
-- Full WAF/IDS beyond Wordfence + host Apache.
-- Guaranteed offsite replication until explicitly enabled.
+- Full WAF/IDS beyond Wordfence + host Apache (WAF enablement is operator UI).
+- Guaranteed offsite replication until explicitly enabled and monitored.
+- Production multi-tenant capacity numbers (Compose limits are configured; measure on host).
 - Schedule-domain authorization (deferred).

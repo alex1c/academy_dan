@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Install pinned free theme/plugins baseline (P2-06) + child theme (P3).
+# Idempotent: safe to re-run. Acquires ops lock (B4).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -8,17 +9,17 @@ source "${SCRIPT_DIR}/lib/common.sh"
 
 require_compose
 load_env
+acquire_backup_lock
 
 MANIFEST="${COMPOSE_PROJECT_DIR}/config/wordpress/baseline/manifest.env"
 [[ -f "${MANIFEST}" ]] || die "Missing baseline manifest: ${MANIFEST}"
-# Safe parser — never source manifest.env as shell.
 load_env_file "${MANIFEST}"
 
 log "Ensuring stack is up..."
 docker compose "${COMPOSE_ARGS[@]}" up -d "${ACADEMY_DB_SERVICE}" "${ACADEMY_WP_SERVICE}"
 
 wp() {
-	docker compose "${COMPOSE_ARGS[@]}" --profile cli run --rm --no-deps \
+	MSYS_NO_PATHCONV=1 docker compose "${COMPOSE_ARGS[@]}" --profile cli run --rm --no-deps \
 		-e HOME=/tmp wpcli "$@"
 }
 
@@ -34,7 +35,6 @@ log "Installing Kadence ${BASELINE_THEME_VERSION} (pinned)..."
 wp theme install "kadence" --version="${BASELINE_THEME_VERSION}" --force
 wp theme activate kadence
 
-# Sync approved child theme from the repository into the volume (do not edit Kadence).
 CHILD_SRC="${COMPOSE_PROJECT_DIR}/themes/academy-dan-child"
 if [[ -d "${CHILD_SRC}" ]]; then
 	log "Syncing child theme ${BASELINE_CHILD_THEME_SLUG} into volume..."
@@ -49,7 +49,6 @@ else
 	log "WARN: child theme source missing at ${CHILD_SRC}"
 fi
 
-# Map wordpress.org slug → manifest version variable (underscores, no hyphens).
 plugin_pinned_version() {
 	local slug="$1"
 	case "${slug}" in
@@ -69,20 +68,26 @@ for plugin in ${BASELINE_PLUGINS}; do
 done
 
 log "Dispatcher role (${BASELINE_DISPATCHER_ROLE})..."
+# A2: --clone=editor (not edito). Idempotent create-or-update.
 if ! wp role exists "${BASELINE_DISPATCHER_ROLE}" >/dev/null 2>&1; then
-	wp role create "${BASELINE_DISPATCHER_ROLE}" "${BASELINE_DISPATCHER_DISPLAY_NAME}" --clone=edito
+	wp role create "${BASELINE_DISPATCHER_ROLE}" "${BASELINE_DISPATCHER_DISPLAY_NAME}" --clone=editor
+else
+	log "Dispatcher role already exists — refreshing capabilities"
 fi
-# Strip elevated capabilities — dispatcher is editorial, not admin.
-for cap in \
-	install_plugins update_plugins delete_plugins activate_plugins edit_plugins \
-	install_themes update_themes delete_themes switch_themes edit_themes \
-	install_languages update_core \
-	create_users edit_users delete_users list_users promote_users \
-	manage_options manage_network edit_files unfiltered_html; do
-	wp cap remove "${BASELINE_DISPATCHER_ROLE}" "${cap}" >/dev/null 2>&1 || true
-done
+# Strip elevated capabilities in one WP-CLI call (idempotent; avoids N container spawns).
+wp eval '
+$role = get_role("dispatcher");
+if (!$role) { fwrite(STDERR, "dispatcher role missing\n"); exit(1); }
+foreach ([
+  "install_plugins","update_plugins","delete_plugins","activate_plugins","edit_plugins",
+  "install_themes","update_themes","delete_themes","switch_themes","edit_themes",
+  "install_languages","update_core",
+  "create_users","edit_users","delete_users","list_users","promote_users","remove_users",
+  "manage_options","manage_network","edit_files","unfiltered_html"
+] as $cap) { $role->remove_cap($cap); }
+echo "dispatcher caps hardened\n";
+'
 
 log "Baseline packages installed (pinned)."
 log "NOT auto-enforced: Wordfence 2FA/WAF UI configuration, Updraft remote storage."
-log "Enforced separately: Apache access restriction, noindex, mandatory pre-upgrade backup."
 log "Verify: ./scripts/wp-baseline-verify.sh"

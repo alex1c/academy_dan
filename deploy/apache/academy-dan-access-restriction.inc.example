@@ -3,6 +3,9 @@
 #
 #   sudo htpasswd -c /etc/apache2/htpasswd-academy-dan editor
 #   sudo chmod 640 /etc/apache2/htpasswd-academy-dan
+#
+# ACME challenges MUST remain public (more-specific Location below).
+# Without this include file, Apache configtest/fail-closed refuses to start the vhost.
 
 <Location />
 	AuthType Basic
@@ -10,4 +13,10 @@
 	AuthUserFile /etc/apache2/htpasswd-academy-dan
 	# Require ip 203.0.113.10
 	Require valid-user
+</Location>
+
+# A5: ACME HTTP-01 must not require Basic Auth and must not hit WordPress.
+<Location /.well-known/acme-challenge>
+	AuthType None
+	Require all granted
 </Location>

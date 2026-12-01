@@ -24,15 +24,36 @@ require_compose() {
 }
 
 # ---------------------------------------------------------------------------
-# P1-01: Safe dotenv loader (Compose-compatible KEY=VALUE, no shell execution)
+# EXIT trap stack (avoid nested lock / cleanup overwriting each other)
 # ---------------------------------------------------------------------------
-# Contract:
-# - Lines: KEY=VALUE, optional double/single quotes around VALUE
+ACADEMY_EXIT_TRAPS=()
+
+academy_push_exit_trap() {
+	ACADEMY_EXIT_TRAPS+=("$1")
+	# shellcheck disable=SC2064
+	trap 'academy_run_exit_traps' EXIT
+}
+
+academy_run_exit_traps() {
+	local rc=$?
+	local i
+	# Run in reverse order (LIFO).
+	for ((i = ${#ACADEMY_EXIT_TRAPS[@]} - 1; i >= 0; i--)); do
+		eval "${ACADEMY_EXIT_TRAPS[i]}" || true
+	done
+	return "${rc}"
+}
+
+# ---------------------------------------------------------------------------
+# P1-01 / B7: Safe dotenv loader — Compose-equivalent contract
+# ---------------------------------------------------------------------------
+# Contract (scripts AND compose.yaml interpolation):
+# - KEY=VALUE; optional matching single/double quotes
+# - Spaces require quotes
+# - NO shell execution; NO $(...), NO backticks
+# - Dollar signs are REJECTED (Compose interpolates $VAR / ${VAR}; scripts
+#   previously treated $ as literal — that mismatch is unsafe). Use no $.
 # - Comments (#) and blank lines allowed
-# - No export/, no $(...), no backticks evaluated
-# - Spaces inside quoted values are preserved
-# - Unquoted VALUE must not contain spaces
-# - Dollar signs are literal (not expanded)
 load_env_file() {
 	local file="$1"
 	local line key val
@@ -42,7 +63,6 @@ load_env_file() {
 
 	while IFS= read -r line || [[ -n "${line}" ]]; do
 		lineno=$((lineno + 1))
-		# Trim CR from Windows checkouts
 		line="${line%$'\r'}"
 		[[ -z "${line}" ]] && continue
 		[[ "${line}" =~ ^[[:space:]]*# ]] && continue
@@ -54,7 +74,6 @@ load_env_file() {
 		key="${BASH_REMATCH[1]}"
 		val="${BASH_REMATCH[2]}"
 
-		# Strip one matching quote pair (Compose-style).
 		if [[ "${val}" =~ ^\"(.*)\"$ ]]; then
 			val="${BASH_REMATCH[1]}"
 		elif [[ "${val}" =~ ^\'(.*)\'$ ]]; then
@@ -63,9 +82,12 @@ load_env_file() {
 			die "unquoted value with spaces at ${file}:${lineno}; use KEY=\"value with spaces\""
 		fi
 
-		# Reject active command substitution markers in values.
 		if [[ "${val}" == *'$('* || "${val}" == *'`'* ]]; then
 			die "refusing shell-like value at ${file}:${lineno}"
+		fi
+		# Reject $ so Compose interpolation and script semantics stay identical.
+		if [[ "${val}" == *'$'* ]]; then
+			die "unsupported '\$' in value at ${file}:${lineno} (rejected for Compose/script equivalence)"
 		fi
 
 		printf -v "${key}" '%s' "${val}"
@@ -106,7 +128,6 @@ load_env() {
 	BACKUP_KEEP_PREUPDATE="${BACKUP_KEEP_PREUPDATE:-10}"
 	BACKUP_KEEP_SETS="${BACKUP_KEEP_SETS:-${BACKUP_KEEP_FULL}}"
 
-	# Named resources — never hardcode only primary names in callers.
 	ACADEMY_COMPOSE_PROJECT="${ACADEMY_COMPOSE_PROJECT:-academy_dan}"
 	ACADEMY_WP_VOLUME="${ACADEMY_WP_VOLUME:-academy_dan_wp_data}"
 	ACADEMY_DB_VOLUME="${ACADEMY_DB_VOLUME:-academy_dan_db_data}"
@@ -115,8 +136,14 @@ load_env() {
 	ACADEMY_NETWORK="${ACADEMY_NETWORK:-academy_dan_net}"
 
 	COMPOSE_ARGS=(--env-file .env -f compose.yaml -p "${ACADEMY_COMPOSE_PROJECT}")
+	if [[ -n "${ACADEMY_COMPOSE_FILES:-}" ]]; then
+		# Extra compose files (e.g. local overlay) — space-separated paths.
+		local f
+		for f in ${ACADEMY_COMPOSE_FILES}; do
+			COMPOSE_ARGS+=(-f "${f}")
+		done
+	fi
 
-	# Reject unsafe retention zeros (P2-02).
 	for v in BACKUP_KEEP_DB BACKUP_KEEP_FILES BACKUP_KEEP_FULL BACKUP_KEEP_PREUPDATE BACKUP_KEEP_SETS; do
 		if [[ "${!v}" -lt 1 ]]; then
 			die "${v}=${!v} is unsafe; must be >= 1"
@@ -150,7 +177,6 @@ backup_log() {
 	printf '%s\n' "${line}" | tee -a "${BACKUP_LOG_DIR}/backup-$(date +%Y%m%d).log" >&2
 }
 
-# P2-09: check free space on staging AND final storage.
 require_free_space() {
 	local min_mb="${BACKUP_MIN_FREE_MB}"
 	local path avail
@@ -185,24 +211,38 @@ docker_host_path() {
 	echo "$p"
 }
 
-# P2-03: flock without unlinking the lock file (inode race fix).
+# ---------------------------------------------------------------------------
+# B4: Operational lock shared by backup / restore / update / WP-CLI mutations
+# ---------------------------------------------------------------------------
+release_backup_lock() {
+	if [[ "${ACADEMY_LOCK_KIND:-}" == "flock" ]]; then
+		flock -u 9 2>/dev/null || true
+		# Never unlink the flock file (inode race).
+	elif [[ "${ACADEMY_LOCK_KIND:-}" == "mkdir" && -n "${ACADEMY_LOCKDIR:-}" ]]; then
+		rmdir "${ACADEMY_LOCKDIR}" 2>/dev/null || true
+	fi
+	ACADEMY_LOCK_KIND=""
+}
+
 acquire_backup_lock() {
 	if [[ "${BACKUP_SKIP_LOCK:-0}" == "1" ]]; then
 		backup_log INFO "Skipping backup lock (BACKUP_SKIP_LOCK=1)"
 		return 0
 	fi
+	# Nested acquire by same process (e.g. restore → safety backup) is a no-op.
+	if [[ -n "${ACADEMY_LOCK_KIND:-}" ]]; then
+		backup_log INFO "Lock already held (${ACADEMY_LOCK_KIND}); nested acquire skipped"
+		return 0
+	fi
 	mkdir -p "$(dirname "${BACKUP_LOCK_FILE}")"
-	ACADEMY_LOCK_KIND=""
 	ACADEMY_LOCKDIR=""
 	if command -v flock >/dev/null 2>&1; then
-		# Open/create lock file; never unlink it on exit.
 		exec 9>"${BACKUP_LOCK_FILE}"
 		if ! flock -n 9; then
 			backup_log ERROR "Another Academy Dan ops process holds ${BACKUP_LOCK_FILE}"
 			exit 3
 		fi
 		ACADEMY_LOCK_KIND="flock"
-		trap 'if [[ "${ACADEMY_LOCK_KIND:-}" == "flock" ]]; then flock -u 9 || true; fi' EXIT
 	else
 		ACADEMY_LOCKDIR="${BACKUP_LOCK_FILE}.d"
 		if ! mkdir "${ACADEMY_LOCKDIR}" 2>/dev/null; then
@@ -210,9 +250,9 @@ acquire_backup_lock() {
 			exit 3
 		fi
 		ACADEMY_LOCK_KIND="mkdir"
-		trap 'if [[ "${ACADEMY_LOCK_KIND:-}" == "mkdir" && -n "${ACADEMY_LOCKDIR:-}" ]]; then rmdir "${ACADEMY_LOCKDIR}" 2>/dev/null || true; fi' EXIT
 	fi
-	backup_log INFO "Acquired backup lock ${BACKUP_LOCK_FILE}"
+	academy_push_exit_trap 'release_backup_lock'
+	backup_log INFO "Acquired backup lock ${BACKUP_LOCK_FILE} (${ACADEMY_LOCK_KIND})"
 }
 
 confirm_destructive() {
@@ -226,18 +266,53 @@ confirm_destructive() {
 	exit 4
 }
 
-# Ensure we only touch volumes we own / expect.
+# B3: Prefix is insufficient — require Compose project label match.
+assert_volume_owned_by_project() {
+	local vol="$1"
+	local project="${2:-${ACADEMY_COMPOSE_PROJECT}}"
+	docker volume inspect "${vol}" >/dev/null 2>&1 || die "volume not found: ${vol}"
+	local label
+	label="$(docker volume inspect -f '{{index .Labels "com.docker.compose.project"}}' "${vol}" 2>/dev/null || true)"
+	if [[ -z "${label}" ]]; then
+		# Allow explicitly opted-in disposable names created outside compose labels
+		# only when ACADEMY_ALLOW_UNLABELED_VOLUME=1 (tests).
+		if [[ "${ACADEMY_ALLOW_UNLABELED_VOLUME:-0}" == "1" ]]; then
+			backup_log WARN "volume ${vol} has no compose project label (allowed by override)"
+			return 0
+		fi
+		die "volume ${vol} lacks com.docker.compose.project label; refusing"
+	fi
+	[[ "${label}" == "${project}" ]] || \
+		die "volume ${vol} belongs to project='${label}', expected '${project}'"
+}
+
 assert_volume_target() {
 	local vol="$1"
 	local expected_prefix="${2:-academy_dan}"
 	case "${vol}" in
-		"${expected_prefix}"*|academy_dan_restore_*|academy_dan_drill_*)
-			docker volume inspect "${vol}" >/dev/null 2>&1 || die "volume not found: ${vol}"
+		"${expected_prefix}"*|academy_dan_restore_*|academy_dan_drill_*|academy_dan_e2e_*)
+			assert_volume_owned_by_project "${vol}" "${ACADEMY_COMPOSE_PROJECT}"
 			;;
 		*)
 			die "refusing volume outside Academy Dan naming: ${vol}"
 			;;
 	esac
+}
+
+# Confirm running wordpress container actually mounts the expected volume.
+assert_wp_container_mounts_volume() {
+	local vol="$1"
+	local cname
+	cname="$(docker compose "${COMPOSE_ARGS[@]}" ps -q "${ACADEMY_WP_SERVICE}" 2>/dev/null || true)"
+	if [[ -z "${cname}" ]]; then
+		# Container may be stopped during restore — inspect via volume label only.
+		assert_volume_owned_by_project "${vol}"
+		return 0
+	fi
+	local mounts
+	mounts="$(docker inspect -f '{{range .Mounts}}{{println .Name}}{{end}}' "${cname}")"
+	echo "${mounts}" | grep -qx "${vol}" || \
+		die "container ${cname} does not mount expected volume ${vol}"
 }
 
 sha256_file() {
@@ -253,7 +328,6 @@ sha256_sidecar() {
 	local file="$1"
 	local sum
 	sum="$(sha256_file "${file}")"
-	# Format compatible with sha256sum -c (basename path).
 	(
 		cd "$(dirname "${file}")"
 		printf '%s  %s\n' "${sum}" "$(basename "${file}")" > "$(basename "${file}").sha256"
@@ -261,9 +335,7 @@ sha256_sidecar() {
 	chmod 600 "${file}" "${file}.sha256" 2>/dev/null || true
 }
 
-# Run mariadb client tools inside db container without putting password on host argv.
 db_exec() {
-	# Usage: db_exec mariadb-dump|mariadb [args...]
 	docker compose "${COMPOSE_ARGS[@]}" exec -T "${ACADEMY_DB_SERVICE}" \
 		sh -c 'export MYSQL_PWD="$MARIADB_ROOT_PASSWORD"; exec "$@"' sh "$@"
 }
@@ -271,7 +343,6 @@ db_exec() {
 wp_was_running=0
 
 quiesce_wordpress() {
-	# P1-04: stop WP to freeze filesystem writes for paired backups.
 	wp_was_running=0
 	if docker compose "${COMPOSE_ARGS[@]}" ps --status running --services 2>/dev/null | grep -qx "${ACADEMY_WP_SERVICE}"; then
 		wp_was_running=1
@@ -286,6 +357,110 @@ resume_wordpress() {
 	if [[ "${wp_was_running}" -eq 1 ]]; then
 		backup_log INFO "Resuming WordPress after backup/restore..."
 		docker compose "${COMPOSE_ARGS[@]}" start "${ACADEMY_WP_SERVICE}" || \
-			backup_log ERROR "Failed to resume WordPress — manual check required"
+			die "Failed to resume WordPress"
+	fi
+}
+
+# Wait until WordPress HTTP answers on the published port (health).
+wait_wordpress_healthy() {
+	local tries="${1:-40}"
+	local url="${2:-}"
+	local i code
+	if [[ -z "${url}" ]]; then
+		url="${WP_HOME:-http://127.0.0.1:${WP_HOST_PORT:-3030}}/"
+	fi
+	# Prefer container health when available.
+	for i in $(seq 1 "${tries}"); do
+		local st
+		st="$(docker compose "${COMPOSE_ARGS[@]}" ps --format '{{.Health}}' "${ACADEMY_WP_SERVICE}" 2>/dev/null | tr -d '\r' || true)"
+		if [[ "${st}" == "healthy" ]]; then
+			backup_log INFO "WordPress healthcheck healthy"
+			return 0
+		fi
+		code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "${url}" 2>/dev/null || true)"
+		case "${code}" in
+			200|301|302|303|401|403) backup_log INFO "WordPress HTTP ${code} at ${url}"; return 0 ;;
+		esac
+		sleep 3
+	done
+	die "WordPress failed health checks after restore/start (${url})"
+}
+
+# ---------------------------------------------------------------------------
+# B2: Strict backup manifest parser (never load into operational env blindly)
+# ---------------------------------------------------------------------------
+# Sets globals: MANIFEST_* fields only. Does not export into PATH-affecting vars
+# used for compose targeting (volumes/projects are informational only).
+parse_backup_manifest() {
+	local file="$1"
+	local line key val lineno=0
+	local -A seen=()
+	# Reset known fields
+	MANIFEST_schema_version=""
+	MANIFEST_set_id=""
+	MANIFEST_status=""
+	MANIFEST_mode=""
+	MANIFEST_created_at=""
+	MANIFEST_db_file=""
+	MANIFEST_files_file=""
+	MANIFEST_db_sha256=""
+	MANIFEST_files_sha256=""
+	MANIFEST_db_name=""
+	MANIFEST_wp_volume=""
+	MANIFEST_db_volume=""
+	MANIFEST_compose_project=""
+	MANIFEST_git=""
+	MANIFEST_wp_image=""
+	MANIFEST_db_image=""
+	MANIFEST_quiesced=""
+	MANIFEST_compatible_mariadb_major=""
+
+	[[ -f "${file}" ]] || die "manifest not found: ${file}"
+
+	while IFS= read -r line || [[ -n "${line}" ]]; do
+		lineno=$((lineno + 1))
+		line="${line%$'\r'}"
+		[[ -z "${line}" || "${line}" =~ ^[[:space:]]*# ]] && continue
+		if [[ ! "${line}" =~ ^([a-z0-9_]+)=(.*)$ ]]; then
+			die "manifest ${file}:${lineno}: invalid syntax"
+		fi
+		key="${BASH_REMATCH[1]}"
+		val="${BASH_REMATCH[2]}"
+		if [[ -n "${seen[$key]+x}" ]]; then
+			die "manifest ${file}: duplicate field '${key}'"
+		fi
+		seen[$key]=1
+		case "${key}" in
+			schema_version|set_id|status|mode|created_at|db_file|files_file|db_sha256|files_sha256|db_name|wp_volume|db_volume|compose_project|git|wp_image|db_image|quiesced|compatible_mariadb_major)
+				printf -v "MANIFEST_${key}" '%s' "${val}"
+				;;
+			*)
+				die "manifest ${file}: unknown field '${key}'"
+				;;
+		esac
+	done < "${file}"
+
+	# Defaults for older sets written before schema_version existed.
+	MANIFEST_schema_version="${MANIFEST_schema_version:-1}"
+	[[ "${MANIFEST_schema_version}" == "1" ]] || die "unsupported manifest schema_version=${MANIFEST_schema_version}"
+
+	[[ -n "${MANIFEST_set_id}" ]] || die "manifest missing set_id"
+	[[ "${MANIFEST_status}" == "complete" ]] || die "manifest status is not complete"
+	[[ "${MANIFEST_mode}" =~ ^(full|pre-upgrade)$ ]] || die "manifest mode invalid: ${MANIFEST_mode}"
+	[[ "${MANIFEST_db_file}" == "database.sql.gz" ]] || die "noncanonical db_file='${MANIFEST_db_file}' (must be database.sql.gz)"
+	[[ "${MANIFEST_files_file}" == "files.tar.gz" ]] || die "noncanonical files_file='${MANIFEST_files_file}' (must be files.tar.gz)"
+	[[ "${MANIFEST_db_sha256}" =~ ^[a-fA-F0-9]{64}$ ]] || die "invalid db_sha256"
+	[[ "${MANIFEST_files_sha256}" =~ ^[a-fA-F0-9]{64}$ ]] || die "invalid files_sha256"
+	[[ -n "${MANIFEST_db_name}" ]] || die "manifest missing db_name"
+}
+
+# Informational fields must not redirect restore targets.
+assert_manifest_does_not_retarget() {
+	# Manifest may record source volumes; restore destination is ALWAYS current env.
+	if [[ -n "${MANIFEST_wp_volume}" && "${MANIFEST_wp_volume}" != "${ACADEMY_WP_VOLUME}" ]]; then
+		backup_log WARN "manifest wp_volume=${MANIFEST_wp_volume} differs from target ${ACADEMY_WP_VOLUME} (ignored — env wins)"
+	fi
+	if [[ -n "${MANIFEST_compose_project}" && "${MANIFEST_compose_project}" != "${ACADEMY_COMPOSE_PROJECT}" ]]; then
+		backup_log WARN "manifest compose_project=${MANIFEST_compose_project} differs from target ${ACADEMY_COMPOSE_PROJECT} (ignored — env wins)"
 	fi
 }

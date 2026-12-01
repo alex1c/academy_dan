@@ -6,13 +6,20 @@
 - Documented branding/design system and **MVP vs deferred** product decision.
 - Codex audit at `93e91f0` → **REJECT** (P1/P2/P3 findings).
 
-## Phase 1.1.1 — Corrective implementation (current)
+## Phase 1.1.1 — Corrective implementation
 
 - Safe dotenv loader; Git `100755` scripts; strict backup verify; quiesced paired sets.
 - Exact set restore; isolated drills; Apache protect-before-proxy + ACME webroot.
 - Atomic publish/retention; flock fix; offsite fail-closed; credential hygiene; pinned baseline + child theme; resource caps; rollback/docs/regression.
+- Second Codex audit at `1c331dd` → **REJECT** (runtime gaps).
+
+## Phase 1.1.3 — Runtime-first corrective (current)
+
+- SIGPIPE-safe SQL verify; dispatcher `--clone=editor`; stylesheet slug checks; Linux uid-33 credential volume; Apache ACME vs installer auth.
+- Python `tarfile` archive validate/extract; strict manifest schema; Compose project ownership; shared ops lock; restore health gates; env `$` rejection.
+- Mandatory disposable seeded E2E (`tests/e2e/run-disposable-e2e.sh`) + Stage D failure injection.
 - **No** schedule MVP, remote deploy, or `git push` in this phase.
-- Exit: Codex recheck → Phase 1.1 deploy go-ahead.
+- Exit: local gates PASS → Codex recheck → Phase 1.1 deploy go-ahead.
 
 ## Phase 1.1 — Controlled server deployment
 

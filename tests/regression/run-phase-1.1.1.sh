@@ -42,25 +42,25 @@ test_env_loading() {
 # comment
 WP_SITE_TITLE="Academy Dan"
 QUOTED_SINGLE='hello world'
-DOLLAR_LIT="price $5 and ${HOME}"
 SAFE_KEY=plain
 EOF
-	# shellcheck disable=SC2034
-	unset WP_SITE_TITLE QUOTED_SINGLE DOLLAR_LIT SAFE_KEY HOME_EXPECT || true
+	unset WP_SITE_TITLE QUOTED_SINGLE SAFE_KEY || true
 	load_env_file "${f}"
 	[[ "${WP_SITE_TITLE}" == "Academy Dan" ]] || return 1
 	[[ "${QUOTED_SINGLE}" == "hello world" ]] || return 1
-	[[ "${DOLLAR_LIT}" == 'price $5 and ${HOME}' ]] || return 1
 	[[ "${SAFE_KEY}" == "plain" ]] || return 1
 
-	# Unquoted spaces must fail (subshell — die() exits the helper process only)
 	echo 'BAD=Academy Dan' > "${f}.bad"
 	if ( load_env_file "${f}.bad" ) >/dev/null 2>&1; then
 		return 1
 	fi
-	# Command-substitution-like values must fail
 	echo 'BAD="x$(whoami)"' > "${f}.bad2"
 	if ( load_env_file "${f}.bad2" ) >/dev/null 2>&1; then
+		return 1
+	fi
+	# Dollar signs rejected for Compose/script equivalence (B7)
+	echo 'BAD="price $5"' > "${f}.bad3"
+	if ( load_env_file "${f}.bad3" ) >/dev/null 2>&1; then
 		return 1
 	fi
 	return 0

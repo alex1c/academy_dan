@@ -1,23 +1,24 @@
-# Phase 1.1.1 regression tests
+# Regression and failure injection
 
 ## Automated (safe, no primary runtime mutation)
 
 ```bash
 ./tests/regression/run-phase-1.1.1.sh
+./tests/regression/run-failure-injection.sh
+./tests/regression/test-verify-sql.sh
+./tests/regression/test-linux-credentials.sh
+./tests/apache/run-acme-auth-test.sh
 ```
 
-Writes `tests/regression/LAST_RESULTS.md`. Covers env loading, git modes, compose config (if Docker present), invalid archive rejection, incomplete sets, flock race, retention last-good, offsite failure, restore confirmation, Apache protect/ACME static checks, secret scan.
+Writes `LAST_RESULTS.md` and `FAILURE_INJECTION_RESULTS.md`.
 
-## Manual disposable E2E (operator)
-
-Use a **throwaway** Compose project / volumes — never primary `academy_dan_*` data:
+## Mandatory disposable E2E (Phase 1.1.3)
 
 ```bash
-# Seed disposable stack, create content, then:
-./scripts/backup-run.sh full
-ACADEMY_CONFIRM=YES ./scripts/restore-consistent.sh --set "$BACKUP_ROOT/sets/<id>"
-./scripts/test-restore-isolated.sh --set "$BACKUP_ROOT/sets/<id>"
-./scripts/wp-baseline-verify.sh
+# Git Bash on Windows:
+./scripts/dev/run-e2e.sh
 ```
+
+Creates `academy_dan_e2e_*` only. Evidence under `.e2e-artifacts/` (gitignored). Must print `DISPOSABLE-E2E PASS` before any READY claim.
 
 Mark any unsafe/unavailable check as **NOT TESTED** with a concrete reason — never invent PASS.
