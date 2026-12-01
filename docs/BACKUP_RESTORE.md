@@ -108,7 +108,7 @@ If the host loses power or the process receives an uncatchable signal during bac
 ./scripts/test-restore-isolated.sh --set /path/to/sets/<set_id>
 ```
 
-Creates disposable `academy_dan_drill_*` project/network/volumes/loopback port. Never starts or clears the primary stack. Cleanup removes only drill-created resources.
+Creates disposable `academy_dan_drill_*` project/network/volumes/loopback port. Never starts or clears the primary stack. Cleanup removes only drill-created resources (Compose `down -v` plus explicit removal of this drill’s `${PROJECT}_wp_data` / `${PROJECT}_db_data`). The WordPress volume is Compose-created before file extract so it is not left as an unlabeled orphan. Regression: `tests/regression/test-drill-cleanup.sh`.
 
 ## Recovering deployment secrets
 
