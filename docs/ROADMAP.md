@@ -37,11 +37,16 @@
 - Repo closeout: drill volume cleanup fix, Apache templates = ACME/redirect on `:80` + gated proxy on `:443`.
 - **Status:** COMPLETE FOR DEVELOPMENT / PRODUCTION CONDITIONS REMAIN (offsite, 2FA, SMTP, IP behind proxy, post–Learning Mode WAF, etc.).
 
-## Phase 1.6 — Portal design shell (current)
+## Phase 1.6 — Portal design shell
 
 - Design system + `academy-dan-child` visual layer; home, news, announcements, contacts, schedule **demo UI** only.
 - No schedule engine / permanent schedule DB schema.
 - Kadence Free + Gutenberg; no Elementor / paid Pro.
+
+## Phase 1.6.1 — Portal visual refinement (current)
+
+- Hero contrast fix, finder UI, equal schedule columns, 5/6-day fixtures with correct dates, mobile day switcher.
+- Public copy cleaned of technical roadmap wording; Hello world sample removed by seed.
 
 ## Phase 1.3 — Deferred WordPress tooling (optional)
 

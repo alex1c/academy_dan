@@ -1,6 +1,6 @@
 # Design system & branding — Academy Dan
 
-Phase **1.6** ships a working portal visual shell in `themes/academy-dan-child/`. Official emblems are still **not** bundled until the academy approves use.
+Phase **1.6 / 1.6.1** ships a working portal visual shell in `themes/academy-dan-child/`. Official emblems are still **not** bundled until the academy approves use.
 
 ## Official reference (read-only)
 
@@ -44,21 +44,26 @@ No SaaS multi-tenancy. One installation ≈ one institution.
 | `--ad-gold` | `#C5A367` | Sparse accents / primary CTA (check contrast on navy) |
 | `--ad-light` | `#F1F5F9` | Page background |
 | `--ad-white` | `#FFFFFF` | Cards / panels |
-| `--ad-text` | `#142433` | Body text |
-| `--ad-text-muted` | `#4A5B6E` | Secondary text |
+| `--ad-text` | `#142433` | Body text (~16px) |
+| `--ad-text-muted` | `#3D4F63` | Secondary text (13–14px), AA on light) |
+| `--ad-content` | `78.75rem` (~1260px) | Main column max width |
 
 Semantic status colours, spacing scale, focus rings, and breakpoints live in `themes/academy-dan-child/assets/css/design-tokens.css`.
 
-Gold is for accents — not large body text on light backgrounds.
+Gold is for accents / primary CTAs — not large body text on light backgrounds. Hero titles on navy must be **white** (override Kadence heading colour inheritance).
 
 ## Typography
 
 Local OFL fonts (no required CDN):
 
-- **UI / body:** Manrope (Cyrillic + Latin woff2 in theme)
+- **UI / body:** Manrope (Cyrillic + Latin woff2 in theme), body ~16px
 - **Display / titles:** Literata (Cyrillic + Latin woff2 in theme)
 
 `prefers-reduced-motion` disables non-essential motion.
+
+## Schedule demo fixtures
+
+`inc/demo-schedule.php` holds configurable demo weeks (5-day and 6-day examples with correct calendar weekdays). Academy month rules are **not** hard-coded as a domain engine — only fixtures for UI review. Stress-test long strings live behind `?ad_stress=1`, not in the default public UI.
 
 ## Components covered
 
