@@ -30,18 +30,12 @@ while IFS= read -r file; do
 	case "${file}" in
 		.env.example|docs/*|README.md|AGENTS.md) continue ;;
 	esac
+	# BusyBox/GNU-safe patterns only (avoid `\${` which breaks some grep builds).
 	if grep -Eni \
 		-e 'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY' \
-		-e 'MYSQL_PASSWORD=.+' \
-		-e 'MYSQL_ROOT_PASSWORD=.+' \
 		-e 'AKIA[0-9A-Z]{16}' \
-		"${file}" 2>/dev/null | grep -v 'CHANGE_ME' | grep -v '\$\{' | grep -v 'getenv' >/dev/null; then
-		# Re-check more carefully for assignment of non-placeholder secrets in examples.
-		if grep -Eni \
-			-e 'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY' \
-			"${file}" >/dev/null 2>&1; then
-			fail "private key material in ${file}"
-		fi
+		"${file}" >/dev/null 2>&1; then
+		fail "private key or cloud key material in ${file}"
 	fi
 done < <(git ls-files)
 
