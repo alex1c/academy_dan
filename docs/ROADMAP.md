@@ -13,13 +13,18 @@
 - Atomic publish/retention; flock fix; offsite fail-closed; credential hygiene; pinned baseline + child theme; resource caps; rollback/docs/regression.
 - Second Codex audit at `1c331dd` → **REJECT** (runtime gaps).
 
-## Phase 1.1.3 — Runtime-first corrective (current)
+## Phase 1.1.3 — Runtime-first corrective
 
 - SIGPIPE-safe SQL verify; dispatcher `--clone=editor`; stylesheet slug checks; Linux uid-33 credential volume; Apache ACME vs installer auth.
 - Python `tarfile` archive validate/extract; strict manifest schema; Compose project ownership; shared ops lock; restore health gates; env `$` rejection.
 - Mandatory disposable seeded E2E (`tests/e2e/run-disposable-e2e.sh`) + Stage D failure injection.
+
+## Phase 1.1.5 — Targeted final corrections (current)
+
+- Restore `--continue-recovery` after failed import; public `wp.sh` always ops-locked; disposable E2E never touches primary `.env`.
+- Small P2/P3: dotenv reject list, offsite D6, failure log rc, mkdir lock EXIT cleanup.
 - **No** schedule MVP, remote deploy, or `git push` in this phase.
-- Exit: local gates PASS → Codex recheck → Phase 1.1 deploy go-ahead.
+- Exit: P1 regressions + full E2E PASS → Codex recheck → Phase 1.1 deploy go-ahead.
 
 ## Phase 1.1 — Controlled server deployment
 

@@ -1,6 +1,6 @@
 # Stage D — Failure injection results
 
-Generated: 2026-12-01T17:41:32+03:00
+Generated: 2026-12-01T18:40:48+03:00
 
 | Status | Check | Detail |
 |--------|-------|--------|
@@ -12,20 +12,23 @@ Generated: 2026-12-01T17:41:32+03:00
 | PASS | D4 unlabeled volume | refused without ACADEMY_ALLOW_UNLABELED_VOLUME |
 | PASS | D4 conflicting project label | refused |
 | PASS | D5 insufficient disk space | exit=2 |
-| PASS | D6 offsite transfer failure | exit=42 |
+| PASS | D6 offsite transfer failure | rclone invoked; exit=42 |
 | PASS | D7 concurrent lock exclusion | mkdir lock exclusive |
-| PASS | D8 interrupted backup recovery docs | staging/recovery documented |
-| PASS | D8 abandoned staging incomplete | not publishable as complete |
+| PASS | D8 interrupted backup recovery docs (static) | staging/recovery documented |
+| PASS | D8 abandoned/incomplete set rejected (runtime) | verify-backup exit=1 |
 | PASS | D9 restore without confirm | exit=4 |
 | PASS | D9 restore invalid set | exit=1 |
 | PASS | D9 corrupt SQL pre-import | exit=1 |
 | PASS | D9 unsafe extract blocked | exit=1 |
 | PASS | D9 WP startup health failure | wait_wordpress_healthy exits non-zero |
-| PASS | D10 last known-good retention | complete set preserved; incomplete ignored |
-| PASS | D11 concurrent drill isolation | unique drill project ids + separate markers |
+| PASS | D10 last known-good retention (simulated) | complete preserved; incomplete ignored |
+| PASS | D11 concurrent drill ids (static) | unique drill_ timestamp+pid pattern |
+| PASS | D11 concurrent markers (runtime) | distinct lock/marker dirs coexist |
+| PASS | D13 mkdir lock cleanup | release_backup_lock removed mkdir mutex |
+| PASS | D13 mkdir lock EXIT cleanup | trap released mutex (child rc=7) |
 | PASS | D12 SQL verify regression | small/large/corrupt/truncated |
 
-Summary: PASS=20 FAIL=0
+Summary: PASS=23 FAIL=0
 
 ## Covered by Stage C disposable E2E (evidence under .e2e-artifacts/)
 

@@ -28,7 +28,8 @@ BACKUP_SUCCESS=0
 BACKUP_STARTED_AT="$(date +%s)"
 
 cleanup_on_fail() {
-	local rc=$?
+	# Use trap-captured status so failures.log matches the real process exit code.
+	local rc="${ACADEMY_EXIT_STATUS:-$?}"
 	# Always try to restore prior WP running state on failure paths.
 	if [[ "${BACKUP_SUCCESS}" -ne 1 && "${wp_was_running:-0}" -eq 1 ]]; then
 		docker compose "${COMPOSE_ARGS[@]}" start "${ACADEMY_WP_SERVICE}" 2>/dev/null || true

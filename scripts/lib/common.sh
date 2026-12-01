@@ -35,7 +35,10 @@ academy_push_exit_trap() {
 }
 
 academy_run_exit_traps() {
+	# Capture status before any trap body runs (bodies must not clobber this).
 	local rc=$?
+	ACADEMY_EXIT_STATUS="${rc}"
+	export ACADEMY_EXIT_STATUS
 	local i
 	# Run in reverse order (LIFO).
 	for ((i = ${#ACADEMY_EXIT_TRAPS[@]} - 1; i >= 0; i--)); do
@@ -68,6 +71,14 @@ load_env_file() {
 		[[ "${line}" =~ ^[[:space:]]*# ]] && continue
 		[[ "${line}" =~ ^[[:space:]]*$ ]] && continue
 
+		# Reject unsupported Compose/script divergence (prefer fail-closed).
+		if [[ "${line}" =~ ^[[:space:]]*export[[:space:]] ]]; then
+			die "unsupported 'export' syntax at ${file}:${lineno}"
+		fi
+		if [[ "${line}" =~ ^[A-Za-z_][A-Za-z0-9_]*\+= ]]; then
+			die "unsupported KEY+= syntax at ${file}:${lineno}"
+		fi
+
 		if [[ ! "${line}" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]]; then
 			die "invalid env syntax at ${file}:${lineno} (expected KEY=VALUE)"
 		fi
@@ -89,6 +100,10 @@ load_env_file() {
 		if [[ "${val}" == *'$'* ]]; then
 			die "unsupported '\$' in value at ${file}:${lineno} (rejected for Compose/script equivalence)"
 		fi
+		# Reject backslash escapes — Compose and bash disagree; keep values plain.
+		if [[ "${val}" == *'\\'* ]]; then
+			die "unsupported backslash escape at ${file}:${lineno}"
+		fi
 
 		printf -v "${key}" '%s' "${val}"
 		export "${key?}"
@@ -99,10 +114,6 @@ load_env() {
 	local repo_root
 	repo_root="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-	if [[ -f "${repo_root}/.env" ]]; then
-		load_env_file "${repo_root}/.env"
-	fi
-
 	if [[ -n "${COMPOSE_PROJECT_DIR:-}" && -d "${COMPOSE_PROJECT_DIR}" && -f "${COMPOSE_PROJECT_DIR}/compose.yaml" ]]; then
 		cd "${COMPOSE_PROJECT_DIR}"
 	else
@@ -110,8 +121,34 @@ load_env() {
 		cd "${COMPOSE_PROJECT_DIR}"
 	fi
 
-	[[ -f .env ]] || die "Missing .env in ${COMPOSE_PROJECT_DIR}"
-	load_env_file .env
+	# Disposable / alternate env: ACADEMY_ENV_FILE points at a dedicated file.
+	# When set, never read or write the repository primary .env.
+	local env_file env_file_compose
+	if [[ -n "${ACADEMY_ENV_FILE:-}" ]]; then
+		env_file="${ACADEMY_ENV_FILE}"
+		# Resolve relative paths against the Compose project directory.
+		if [[ "${env_file}" != /* && "${env_file}" != [A-Za-z]:* ]]; then
+			env_file="${COMPOSE_PROJECT_DIR}/${env_file}"
+		fi
+		[[ -f "${env_file}" ]] || die "ACADEMY_ENV_FILE not found: ${ACADEMY_ENV_FILE}"
+		load_env_file "${env_file}"
+	else
+		env_file="${COMPOSE_PROJECT_DIR}/.env"
+		[[ -f "${env_file}" ]] || die "Missing .env in ${COMPOSE_PROJECT_DIR}"
+		load_env_file "${env_file}"
+	fi
+	ACADEMY_EFFECTIVE_ENV_FILE="${env_file}"
+	# Docker Compose on Windows rejects Git Bash absolute paths like /d/... — prefer
+	# a path relative to COMPOSE_PROJECT_DIR for --env-file.
+	case "${env_file}" in
+		"${COMPOSE_PROJECT_DIR}"/*)
+			env_file_compose="${env_file#"${COMPOSE_PROJECT_DIR}"/}"
+			;;
+		*)
+			env_file_compose="$(docker_host_path "${env_file}")"
+			;;
+	esac
+	ACADEMY_COMPOSE_ENV_FILE="${env_file_compose}"
 
 	BACKUP_ROOT="${BACKUP_ROOT:-/var/backups/academy_dan}"
 	if [[ "${BACKUP_ROOT}" != /* && "${BACKUP_ROOT}" != [A-Za-z]:* ]]; then
@@ -135,7 +172,7 @@ load_env() {
 	ACADEMY_DB_SERVICE="${ACADEMY_DB_SERVICE:-db}"
 	ACADEMY_NETWORK="${ACADEMY_NETWORK:-academy_dan_net}"
 
-	COMPOSE_ARGS=(--env-file .env -f compose.yaml -p "${ACADEMY_COMPOSE_PROJECT}")
+	COMPOSE_ARGS=(--env-file "${ACADEMY_COMPOSE_ENV_FILE}" -f compose.yaml -p "${ACADEMY_COMPOSE_PROJECT}")
 	if [[ -n "${ACADEMY_COMPOSE_FILES:-}" ]]; then
 		# Extra compose files (e.g. local overlay) — space-separated paths.
 		local f
@@ -237,6 +274,7 @@ acquire_backup_lock() {
 	mkdir -p "$(dirname "${BACKUP_LOCK_FILE}")"
 	ACADEMY_LOCKDIR=""
 	if command -v flock >/dev/null 2>&1; then
+		# Open fd 9 without replacing the shell process (keeps EXIT traps alive).
 		exec 9>"${BACKUP_LOCK_FILE}"
 		if ! flock -n 9; then
 			backup_log ERROR "Another Academy Dan ops process holds ${BACKUP_LOCK_FILE}"
@@ -244,6 +282,7 @@ acquire_backup_lock() {
 		fi
 		ACADEMY_LOCK_KIND="flock"
 	else
+		# Git Bash / environments without flock: mkdir mutex.
 		ACADEMY_LOCKDIR="${BACKUP_LOCK_FILE}.d"
 		if ! mkdir "${ACADEMY_LOCKDIR}" 2>/dev/null; then
 			backup_log ERROR "Another Academy Dan ops process holds ${ACADEMY_LOCKDIR}"
@@ -253,6 +292,14 @@ acquire_backup_lock() {
 	fi
 	academy_push_exit_trap 'release_backup_lock'
 	backup_log INFO "Acquired backup lock ${BACKUP_LOCK_FILE} (${ACADEMY_LOCK_KIND})"
+}
+
+# Internal WP-CLI runner for scripts that already hold the ops lock.
+# Not a public bypass — requires ACADEMY_LOCK_KIND set in this shell.
+wp_cli_locked() {
+	[[ -n "${ACADEMY_LOCK_KIND:-}" ]] || die "wp_cli_locked requires ops lock already held"
+	export MSYS_NO_PATHCONV=1
+	docker compose "${COMPOSE_ARGS[@]}" --profile cli run --rm --no-deps -e HOME=/tmp wpcli "$@"
 }
 
 confirm_destructive() {

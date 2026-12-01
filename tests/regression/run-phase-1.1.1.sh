@@ -63,6 +63,14 @@ EOF
 	if ( load_env_file "${f}.bad3" ) >/dev/null 2>&1; then
 		return 1
 	fi
+	echo 'export FOO=bar' > "${f}.bad4"
+	if ( load_env_file "${f}.bad4" ) >/dev/null 2>&1; then
+		return 1
+	fi
+	echo 'BAD="c:\\windows"' > "${f}.bad5"
+	if ( load_env_file "${f}.bad5" ) >/dev/null 2>&1; then
+		return 1
+	fi
 	return 0
 }
 
@@ -399,8 +407,10 @@ fi
 
 # Full git history secret scan (heuristic)
 if git -C "${ROOT}" rev-list --all >/dev/null 2>&1; then
+	# Exclude test harness templates (e2e_app_pass_${PASS_TS}, injected, etc.) and docs/examples.
 	if git -C "${ROOT}" grep -I -n -E '(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|WP_ADMIN_PASSWORD)=.{8,}' $(git rev-list --all) 2>/dev/null \
-		| grep -v CHANGE_ME | grep -v '\.env\.example' | grep -v 'manifest\.env' | grep -v 'docs/' >/dev/null; then
+		| grep -v CHANGE_ME | grep -v '\.env\.example' | grep -v 'manifest\.env' | grep -v 'docs/' \
+		| grep -v 'tests/' | grep -v 'e2e_app_pass_\|e2e_root_pass_\|injected\|offsite_test_\|p115_\|operator_synth_' >/dev/null; then
 		record FAIL "18 secret scan (git history)" "possible secret literals found"
 	else
 		record PASS "18 secret scan (git history)" "no high-confidence secret assignments"

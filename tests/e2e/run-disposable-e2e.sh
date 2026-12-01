@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stage C — Mandatory seeded disposable E2E using repository scripts only.
 # Creates academy_dan_e2e_* project/volumes; never mutates primary academy_dan_* data.
+# NEVER writes, renames, replaces, or deletes the repository primary .env.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -21,42 +22,46 @@ EVIDENCE="${BACKUP_ROOT_E2E}/EVIDENCE.md"
 # Relative overlay path — Docker Compose on Windows cannot consume /d/... Git Bash paths.
 OVERLAY_REL=".e2e-artifacts/${PROJECT}/compose.e2e.yaml"
 OVERLAY="${ROOT}/${OVERLAY_REL}"
-ENV_FILE="${BACKUP_ROOT_E2E}/.env"
+# Relative env path for Docker Compose on Windows (avoid /d/... Git Bash paths).
+ENV_FILE_REL=".e2e-artifacts/${PROJECT}/.env"
+ENV_FILE="${ROOT}/${ENV_FILE_REL}"
 PASS_TS="$(date +%s)"
+PRIMARY_ENV="${ROOT}/.env"
 
 mkdir -p "${BACKUP_ROOT_E2E}/backups"
 umask 077
 
-# Never treat a leftover disposable .env as the operator primary.
-is_disposable_env_file() {
-	local f="$1"
-	[[ -f "${f}" ]] || return 1
-	grep -Eq 'e2e_app_pass_|ACADEMY_COMPOSE_PROJECT=academy_dan_(e2e|drill)_' "${f}" 2>/dev/null
-}
-
-PRIMARY_ENV_BACKUP=""
-if [[ -f "${ROOT}/.env" ]] && ! is_disposable_env_file "${ROOT}/.env"; then
-	PRIMARY_ENV_BACKUP="${BACKUP_ROOT_E2E}/primary.env.backup"
-	cp -a "${ROOT}/.env" "${PRIMARY_ENV_BACKUP}"
-elif [[ -f "${ROOT}/.env.example" ]]; then
-	# Fall back so cleanup never re-applies a polluted disposable env.
-	PRIMARY_ENV_BACKUP="${BACKUP_ROOT_E2E}/primary.env.backup"
-	cp -a "${ROOT}/.env.example" "${PRIMARY_ENV_BACKUP}"
+PRIMARY_ENV_SHA_BEFORE=""
+if [[ -f "${PRIMARY_ENV}" ]]; then
+	PRIMARY_ENV_SHA_BEFORE="$(sha256_file "${PRIMARY_ENV}")"
+	echo "PRIMARY_ENV_SHA_BEFORE=${PRIMARY_ENV_SHA_BEFORE}" > "${BACKUP_ROOT_E2E}/primary.env.sha"
 fi
 
-restore_primary_env() {
-	if [[ -n "${PRIMARY_ENV_BACKUP}" && -f "${PRIMARY_ENV_BACKUP}" ]]; then
-		cp -a "${PRIMARY_ENV_BACKUP}" "${ROOT}/.env"
+assert_primary_env_unchanged() {
+	local when="$1"
+	if [[ ! -f "${PRIMARY_ENV}" ]]; then
+		[[ -z "${PRIMARY_ENV_SHA_BEFORE}" ]] && return 0
+		die "primary .env disappeared during E2E (${when})"
 	fi
+	local now
+	now="$(sha256_file "${PRIMARY_ENV}")"
+	[[ "${now}" == "${PRIMARY_ENV_SHA_BEFORE}" ]] || \
+		die "primary .env mutated during E2E (${when}): before=${PRIMARY_ENV_SHA_BEFORE} after=${now}"
 }
 
 cleanup() {
 	local rc=$?
 	echo "E2E cleanup rc=${rc} project=${PROJECT}" >> "${EVIDENCE}" 2>/dev/null || true
 	if [[ "${E2E_KEEP:-0}" != "1" ]]; then
-		docker compose --env-file "${ENV_FILE}" -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}" down -v >/dev/null 2>&1 || true
+		docker compose --env-file "${ENV_FILE_REL}" -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}" down -v >/dev/null 2>&1 || true
 	fi
-	restore_primary_env
+	# Never restore/replace primary .env — only verify byte-identity.
+	if [[ -n "${PRIMARY_ENV_SHA_BEFORE}" ]]; then
+		assert_primary_env_unchanged "cleanup" || true
+		local after
+		after="$(sha256_file "${PRIMARY_ENV}" 2>/dev/null || echo missing)"
+		echo "PRIMARY_ENV_SHA_AFTER=${after}" >> "${BACKUP_ROOT_E2E}/primary.env.sha" 2>/dev/null || true
+	fi
 	return "${rc}"
 }
 trap cleanup EXIT
@@ -68,9 +73,11 @@ trap cleanup EXIT
 	echo "Port: ${PORT}"
 	echo "WP volume: ${WP_VOL}"
 	echo "DB volume: ${DB_VOL}"
+	echo "ACADEMY_ENV_FILE=${ENV_FILE}"
+	echo "PRIMARY_ENV_SHA_BEFORE=${PRIMARY_ENV_SHA_BEFORE:-none}"
 } > "${EVIDENCE}"
 
-# Disposable .env — no CHANGE_ME, no dollar signs, quoted title.
+# Dedicated disposable env — never copied over repository .env.
 cat > "${ENV_FILE}" <<EOF
 MYSQL_DATABASE=academy_dan
 MYSQL_USER=academy_wp
@@ -102,8 +109,9 @@ ACADEMY_DB_VOLUME=${DB_VOL}
 ACADEMY_NETWORK=${NET}
 ACADEMY_COMPOSE_FILES=${OVERLAY_REL}
 EOF
+chmod 600 "${ENV_FILE}"
 
-cp "${ENV_FILE}" "${ROOT}/.env"
+assert_primary_env_unchanged "after writing disposable env"
 
 cat > "${OVERLAY}" <<EOF
 name: ${PROJECT}
@@ -139,6 +147,7 @@ volumes:
     name: ${DB_VOL}
 EOF
 
+export ACADEMY_ENV_FILE="${ENV_FILE_REL}"
 export ACADEMY_COMPOSE_PROJECT="${PROJECT}"
 export ACADEMY_WP_VOLUME="${WP_VOL}"
 export ACADEMY_DB_VOLUME="${DB_VOL}"
@@ -152,7 +161,8 @@ export WP_HOST_PORT="${PORT}"
 export COMPOSE_PROJECT_DIR="${ROOT}"
 
 run_ops() {
-	# Child scripts re-load .env; keep compose overlay via env.
+	# Child scripts load ACADEMY_ENV_FILE only — never the primary .env.
+	ACADEMY_ENV_FILE="${ENV_FILE_REL}" \
 	ACADEMY_COMPOSE_PROJECT="${PROJECT}" \
 	ACADEMY_WP_VOLUME="${WP_VOL}" \
 	ACADEMY_DB_VOLUME="${DB_VOL}" \
@@ -163,11 +173,13 @@ run_ops() {
 	WP_HOME="${WP_HOME}" \
 	WP_SITEURL="${WP_SITEURL}" \
 	WP_HOST_PORT="${PORT}" \
+	COMPOSE_PROJECT_DIR="${ROOT}" \
 		"$@"
 }
 
 echo "==> 1) Start disposable stack"
-docker compose --env-file .env -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}" up -d db wordpress
+docker compose --env-file "${ENV_FILE_REL}" -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}" up -d db wordpress
+assert_primary_env_unchanged "after compose up"
 for i in $(seq 1 60); do
 	st="$(docker inspect --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${PROJECT}_db" 2>/dev/null || echo missing)"
 	echo "  db=${st}"
@@ -182,15 +194,17 @@ chmod 600 "${ADMIN_PASS_FILE}"
 
 echo "==> 1b) wp-core-install + baseline (twice for idempotency)"
 run_ops env WP_ADMIN_PASSWORD_FILE="${ADMIN_PASS_FILE}" "${SCRIPT_DIR}/wp-core-install.sh"
+assert_primary_env_unchanged "after core install"
 run_ops "${SCRIPT_DIR}/wp-baseline-install.sh"
 run_ops "${SCRIPT_DIR}/wp-baseline-install.sh"
+assert_primary_env_unchanged "after baseline"
 
 echo "==> 2) Verify dispatcher and theme"
 run_ops "${SCRIPT_DIR}/wp-baseline-verify.sh" | tee -a "${EVIDENCE}"
 
 wp_e2e() {
-	# MSYS_NO_PATHCONV keeps container paths like /var/www/html/... intact on Git Bash.
-	run_ops env ACADEMY_WP_LOCK=0 MSYS_NO_PATHCONV=1 "${SCRIPT_DIR}/wp.sh" "$@"
+	# Public wp.sh always takes the ops lock (no ACADEMY_WP_LOCK=0 bypass).
+	run_ops env MSYS_NO_PATHCONV=1 "${SCRIPT_DIR}/wp.sh" "$@"
 }
 
 # After heavy baseline installs, MariaDB can briefly refuse connections — wait it out.
@@ -228,6 +242,7 @@ MEDIA_ID="$(wp_e2e media import /var/www/html/wp-content/uploads/e2e/seed-media.
 echo "PAGE_ID=${PAGE_ID} MEDIA_ID=${MEDIA_ID} MEDIA_SHA=${MEDIA_SHA}" | tee -a "${EVIDENCE}"
 [[ -n "${PAGE_ID}" && "${PAGE_ID}" =~ ^[0-9]+$ ]] || die "failed to create seed page"
 [[ -n "${MEDIA_ID}" && "${MEDIA_ID}" =~ ^[0-9]+$ ]] || die "failed to import seed media"
+assert_primary_env_unchanged "after seed"
 
 echo "==> 3-4) Full backup + verify"
 T0="$(date +%s)"
@@ -240,23 +255,20 @@ SET_DIR="$(find "${BACKUP_ROOT}/sets" -mindepth 1 -maxdepth 1 -type d | sort | t
 "${SCRIPT_DIR}/verify-backup.sh" --set "${SET_DIR}" | tee -a "${EVIDENCE}"
 echo "SET_DIR=${SET_DIR}" | tee -a "${EVIDENCE}"
 
-# Capture downtime hint from backup log
 grep -E 'Quiescing|duration_sec|Resuming' "${BACKUP_ROOT_E2E}/backup-full.log" | tee -a "${EVIDENCE}" || true
 
 echo "==> 5-6) Mutate fixtures + extra table"
 wp_e2e post update "${PAGE_ID}" --post_content='MUTATED_CONTENT_SHOULD_DISAPPEAR' >/dev/null
 wp_e2e post delete "${PAGE_ID}" --force >/dev/null
 wp_e2e option update academy_dan_e2e_setting 'MUTATED_OPTION' >/dev/null
-# Refresh compose args for db_exec
-load_env
-COMPOSE_ARGS=(--env-file .env -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}")
-db_exec mariadb -u root "${MYSQL_DATABASE}" -e 'CREATE TABLE e2e_post_backup_table (id INT PRIMARY KEY, note VARCHAR(64)); INSERT INTO e2e_post_backup_table VALUES (1,"should_vanish");'
+run_ops bash -c 'source scripts/lib/common.sh; SCRIPT_DIR=scripts; load_env; db_exec mariadb -u root "${MYSQL_DATABASE}" -e "CREATE TABLE e2e_post_backup_table (id INT PRIMARY KEY, note VARCHAR(64)); INSERT INTO e2e_post_backup_table VALUES (1,\"should_vanish\");"'
 
 echo "==> 7) Restore using restore-consistent.sh"
 T2="$(date +%s)"
 run_ops env ACADEMY_CONFIRM=YES "${SCRIPT_DIR}/restore-consistent.sh" --set "${SET_DIR}" | tee "${BACKUP_ROOT_E2E}/restore.log"
 T3="$(date +%s)"
 echo "RESTORE_DURATION_SEC=$((T3 - T2))" | tee -a "${EVIDENCE}"
+assert_primary_env_unchanged "after restore"
 
 echo "==> 8-13) Verify restored state"
 CONTENT="$(wp_e2e post get "${PAGE_ID}" --field=post_content | tr -d '\r')"
@@ -267,9 +279,7 @@ OPT="$(wp_e2e option get academy_dan_e2e_setting | tr -d '\r')"
 FLAG="$(wp_e2e option get academy_dan_e2e_plugin_flag | tr -d '\r')"
 [[ "${FLAG}" == "PLUGIN_FLAG_7" ]] || die "plugin flag not restored: ${FLAG}"
 
-load_env
-COMPOSE_ARGS=(--env-file .env -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}")
-if db_exec mariadb -u root "${MYSQL_DATABASE}" -N -e "SHOW TABLES LIKE 'e2e_post_backup_table';" | grep -q e2e_post_backup_table; then
+if run_ops bash -c 'source scripts/lib/common.sh; SCRIPT_DIR=scripts; load_env; db_exec mariadb -u root "${MYSQL_DATABASE}" -N -e "SHOW TABLES LIKE '\''e2e_post_backup_table'\'';"' | grep -q e2e_post_backup_table; then
 	die "post-backup table still present"
 fi
 echo "PASS: post-backup table removed" | tee -a "${EVIDENCE}"
@@ -290,14 +300,18 @@ echo "dispatcher users: ${DISP}" | tee -a "${EVIDENCE}"
 echo "${DISP}" | grep -q e2e_dispatcher || die "dispatcher user missing after restore"
 
 echo "==> 14) Isolated restore drill"
-# Free RAM on the shared Docker host while the disposable primary stays stopped briefly.
-docker compose --env-file "${ENV_FILE}" -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}" stop wordpress >/dev/null 2>&1 || true
+docker compose --env-file "${ENV_FILE_REL}" -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}" stop wordpress >/dev/null 2>&1 || true
 run_ops env RESTORE_TEST_HOST_PORT=$((PORT + 1)) "${SCRIPT_DIR}/test-restore-isolated.sh" --set "${SET_DIR}" | tee -a "${EVIDENCE}"
-docker compose --env-file "${ENV_FILE}" -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}" start wordpress >/dev/null 2>&1 || true
+docker compose --env-file "${ENV_FILE_REL}" -f compose.yaml -f "${OVERLAY_REL}" -p "${PROJECT}" start wordpress >/dev/null 2>&1 || true
 wait_wp_db_ready
+assert_primary_env_unchanged "after drill"
 
 echo "==> 15) Confirm disposable isolation"
 docker volume inspect "${WP_VOL}" >/dev/null
 echo "PASS: used disposable volume ${WP_VOL}" | tee -a "${EVIDENCE}"
+assert_primary_env_unchanged "final"
+echo "PRIMARY_ENV_SHA_BEFORE=${PRIMARY_ENV_SHA_BEFORE}" | tee -a "${EVIDENCE}"
+echo "PRIMARY_ENV_SHA_AFTER=$(sha256_file "${PRIMARY_ENV}")" | tee -a "${EVIDENCE}"
+echo "PASS: primary .env byte-identical throughout" | tee -a "${EVIDENCE}"
 echo "E2E_PASS ${PROJECT}" | tee -a "${EVIDENCE}"
 echo "DISPOSABLE-E2E PASS"

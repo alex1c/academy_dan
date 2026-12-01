@@ -84,7 +84,8 @@ volumes:
     name: ${DB_VOL}
 EOF
 
-COMPOSE_DRILL=(--env-file .env -f compose.yaml -f "${OVERLAY}" -p "${PROJECT}")
+# Use the Compose-safe env path load_env resolved (supports ACADEMY_ENV_FILE).
+COMPOSE_DRILL=(--env-file "${ACADEMY_COMPOSE_ENV_FILE:-.env}" -f compose.yaml -f "${OVERLAY}" -p "${PROJECT}")
 
 cleanup() {
 	docker compose "${COMPOSE_DRILL[@]}" down -v >/dev/null 2>&1 || true
@@ -111,7 +112,7 @@ export ACADEMY_DB_VOLUME="${DB_VOL}"
 export ACADEMY_WP_SERVICE=wordpress
 export ACADEMY_DB_SERVICE=db
 # Re-load compose args for nested restore
-COMPOSE_ARGS=(--env-file .env -f compose.yaml -f "${OVERLAY}" -p "${PROJECT}")
+COMPOSE_ARGS=(--env-file "${ACADEMY_COMPOSE_ENV_FILE:-.env}" -f compose.yaml -f "${OVERLAY}" -p "${PROJECT}")
 
 [[ "${MANIFEST_db_name}" == "${MYSQL_DATABASE}" ]] || die "set db_name mismatch"
 

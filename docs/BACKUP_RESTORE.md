@@ -78,11 +78,20 @@ Failed restore leaves the flag and keeps WordPress stopped so a partial portal i
 
 `restore-db.sh` / `restore-files.sh` / `rollback-wp-update.sh` all require `--set` (no loose-dump bypass).
 
-## Interrupted restore
+## Interrupted / failed restore (continue recovery)
 
 1. Check `/var/backups/academy_dan/RECOVERY_IN_PROGRESS` and `logs/restore-state.log`.
 2. Keep public proxy restricted; do not mark the portal healthy.
-3. Re-run restore from a known-good set, or restore the automatic pre-restore safety set.
+3. **Do not** run a normal restore (it would try to take a new safety backup from a damaged DB).
+4. Continue with the documented recovery path (reuses the verified safety set recorded in the marker):
+
+```bash
+ACADEMY_CONFIRM=YES ./scripts/restore-consistent.sh \
+  --set /var/backups/academy_dan/sets/<known-good-or-intended-set> \
+  --continue-recovery
+```
+
+The marker is cleared only after a successful restore and WordPress health checks.
 
 ## Abandoned staging (uncatchable kill)
 

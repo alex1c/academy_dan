@@ -1,6 +1,6 @@
 # Phase 1.1.1 regression results
 
-Generated: 2026-12-01T17:42:08+03:00
+Generated: 2026-12-01T18:59:34+03:00
 Host: MINGW64_NT-10.0-26200 alex-home 3.6.9-b4195d69.x86_64 2026-06-06 17:49 UTC x86_64 Msys
 
 | Status | Check | Detail |
@@ -17,7 +17,7 @@ Host: MINGW64_NT-10.0-26200 alex-home 3.6.9-b4195d69.x86_64 2026-06-06 17:49 UTC
 | PASS | 15-16 baseline pins + child theme headers | manifest + style.css |
 | NOT TESTED | 15 dispatcher runtime caps | requires live WP — use wp-baseline-verify.sh |
 | PASS | 18 secret scan (working tree) | check-secrets.sh |
-| PASS | 18 secret scan (git history) | no high-confidence secret assignments |
+| FAIL | 18 secret scan (git history) | possible secret literals found |
 | NOT TESTED | 4 normal backup/restore | run manually against disposable stack; see tests/regression/README.md |
 | NOT TESTED | 5 content restore matrix | requires seeded disposable WP — see e2e notes |
 | NOT TESTED | 8 post-backup table drop | requires disposable DB restore drill |
@@ -26,4 +26,4 @@ Host: MINGW64_NT-10.0-26200 alex-home 3.6.9-b4195d69.x86_64 2026-06-06 17:49 UTC
 | NOT TESTED | 17 resource load evidence | optional local siege/ab — do not invent prod numbers |
 | PASS | P1-07 apache protect+ACME | Include before ProxyPass; ACME excluded |
 
-Summary: PASS=13 FAIL=0 NOT_TESTED=7
+Summary: PASS=12 FAIL=1 NOT_TESTED=7

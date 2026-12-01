@@ -330,23 +330,48 @@ test_disk_space || true
 # D6 — Offsite transfer failure through sync script
 # ---------------------------------------------------------------------------
 test_offsite() {
-	printf '#!/bin/sh\necho offsite-boom\nexit 42\n' > "${TMP}/rclone"
+	# Effective config must enable offsite (load_env reads ACADEMY_ENV_FILE, not ambient exports alone).
+	local marker="${TMP}/rclone-invoked"
+	printf '#!/bin/sh\necho invoked > "%s"\necho offsite-boom\nexit 42\n' "${marker}" > "${TMP}/rclone"
 	chmod +x "${TMP}/rclone"
 	export PATH="${TMP}:${PATH}"
-	if [[ ! -f "${ROOT}/.env" ]]; then
-		record FAIL "D6 offsite" "missing .env"
-		return 0
-	fi
+	local tenv="${TMP}/offsite.env"
+	# Dedicated effective config (ACADEMY_ENV_FILE) with offsite forced on.
+	cat > "${tenv}" <<EOF
+MYSQL_DATABASE=academy_dan
+MYSQL_USER=academy_wp
+MYSQL_PASSWORD=offsite_test_app_pass
+MYSQL_ROOT_PASSWORD=offsite_test_root_pass
+WP_HOME=http://127.0.0.1:3030
+WP_SITEURL=http://127.0.0.1:3030
+WP_SITE_TITLE="Academy Dan"
+BACKUP_ROOT=${TMP}/offsite_backup_root
+BACKUP_MIN_FREE_MB=1
+BACKUP_KEEP_DB=2
+BACKUP_KEEP_FILES=2
+BACKUP_KEEP_FULL=2
+BACKUP_KEEP_PREUPDATE=2
+BACKUP_KEEP_SETS=2
+BACKUP_OFFSITE_ENABLED=1
+BACKUP_OFFSITE_METHOD=rclone
+BACKUP_RCLONE_REMOTE=test:bucket
+EOF
+	mkdir -p "${TMP}/offsite_backup_root"
+	rm -f "${marker}"
 	set +e
-	BACKUP_OFFSITE_ENABLED=1 BACKUP_OFFSITE_METHOD=rclone BACKUP_RCLONE_REMOTE=test:bucket \
+	ACADEMY_ENV_FILE="${tenv}" COMPOSE_PROJECT_DIR="${ROOT}" \
 		"${SCRIPT_DIR}/backup-offsite-sync.sh" >/dev/null 2>&1
 	local rc=$?
 	set -e
-	if [[ "${rc}" -ne 0 ]]; then
-		record PASS "D6 offsite transfer failure" "exit=${rc}"
-	else
+	if [[ "${rc}" -eq 0 ]]; then
 		record FAIL "D6 offsite transfer failure" "unexpected success"
+		return 0
 	fi
+	if [[ ! -f "${marker}" ]]; then
+		record FAIL "D6 offsite transfer failure" "rclone never invoked (rc=${rc})"
+		return 0
+	fi
+	record PASS "D6 offsite transfer failure" "rclone invoked; exit=${rc}"
 }
 
 test_offsite || true
@@ -410,23 +435,37 @@ test_concurrent_lock() {
 test_concurrent_lock || true
 
 # ---------------------------------------------------------------------------
-# D8 — Interrupted backup leaves staging abandoned + recovery docs exist
+# D8 — Interrupted backup / abandoned staging (static docs + runtime verify reject)
 # ---------------------------------------------------------------------------
 test_interrupted_docs() {
 	if grep -q 'abandoned staging\|RECOVERY_IN_PROGRESS\|staging' \
 		"${ROOT}/docs/BACKUP_RESTORE.md" \
 		"${ROOT}/docs/RECOVERY_GUIDE_RU.md" 2>/dev/null; then
-		record PASS "D8 interrupted backup recovery docs" "staging/recovery documented"
+		record PASS "D8 interrupted backup recovery docs (static)" "staging/recovery documented"
 	else
-		record FAIL "D8 interrupted backup recovery docs" "missing guidance"
+		record FAIL "D8 interrupted backup recovery docs (static)" "missing guidance"
 	fi
-	# Simulate abandoned staging dir that rotate must not treat as complete set
-	mkdir -p "${TMP}/abandoned/staging/academy_dan_full_interrupted"
-	echo 'status=incomplete' > "${TMP}/abandoned/staging/academy_dan_full_interrupted/manifest.env"
-	if grep -q '^status=complete$' "${TMP}/abandoned/staging/academy_dan_full_interrupted/manifest.env"; then
-		record FAIL "D8 abandoned staging" "marked complete"
+	# Runtime: incomplete set must fail verify-backup (not publishable).
+	mkdir -p "${TMP}/abandoned_set"
+	{
+		echo 'schema_version=1'
+		echo 'set_id=abandoned1'
+		echo 'status=incomplete'
+		echo 'mode=full'
+		echo 'db_file=database.sql.gz'
+		echo 'files_file=files.tar.gz'
+		echo 'db_sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+		echo 'files_sha256=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+		echo 'db_name=academy_dan'
+	} > "${TMP}/abandoned_set/manifest.env"
+	set +e
+	"${SCRIPT_DIR}/verify-backup.sh" --set "${TMP}/abandoned_set" >/dev/null 2>&1
+	local rc=$?
+	set -e
+	if [[ "${rc}" -ne 0 ]]; then
+		record PASS "D8 abandoned/incomplete set rejected (runtime)" "verify-backup exit=${rc}"
 	else
-		record PASS "D8 abandoned staging incomplete" "not publishable as complete"
+		record FAIL "D8 abandoned/incomplete set rejected (runtime)" "incomplete accepted"
 	fi
 }
 
@@ -488,23 +527,23 @@ PY
 test_restore_failure_gates || true
 
 # ---------------------------------------------------------------------------
-# D10 — Retention keeps last verified-complete set
+# D10 — Retention last-good (simulated policy matching backup-run.sh guards)
 # ---------------------------------------------------------------------------
 test_retention() {
+	# Simulated: mirrors rotate_sets guard (status=complete alone is insufficient without
+	# verify; incomplete ignored; last complete preserved). Not a live backup-run rotation.
 	local sets="${TMP}/ret"
 	mkdir -p "${sets}/a" "${sets}/b"
 	echo -e 'status=complete\nmode=full' > "${sets}/a/manifest.env"
 	echo -e 'status=incomplete\nmode=full' > "${sets}/b/manifest.env"
-	# Incomplete must not count as last-good
 	local complete_left
 	complete_left="$(find "${sets}" -mindepth 1 -maxdepth 1 -type d \
 		-exec sh -c 'grep -q "^status=complete$" "$1/manifest.env" 2>/dev/null' _ {} \; \
 		-print | wc -l | tr -d ' ')"
 	[[ "${complete_left}" -eq 1 ]] || {
-		record FAIL "D10 retention complete count" "got ${complete_left}"
+		record FAIL "D10 retention complete count (simulated)" "got ${complete_left}"
 		return 0
 	}
-	# Guard: never delete when only one complete remains
 	local keep=0 count=0 d
 	while IFS= read -r d; do
 		grep -q '^status=complete$' "${d}/manifest.env" || continue
@@ -517,36 +556,84 @@ test_retention() {
 		fi
 	done < <(find "${sets}" -mindepth 1 -maxdepth 1 -type d | sort -r)
 	[[ -d "${sets}/a" ]] || {
-		record FAIL "D10 last known-good retention" "complete set deleted"
+		record FAIL "D10 last known-good retention (simulated)" "complete set deleted"
 		return 0
 	}
-	record PASS "D10 last known-good retention" "complete set preserved; incomplete ignored"
+	record PASS "D10 last known-good retention (simulated)" "complete preserved; incomplete ignored"
 }
 
 test_retention || true
 
 # ---------------------------------------------------------------------------
-# D11 — Concurrent recovery drill lock marker (created marker exclusivity)
+# D11 — Concurrent drill project id uniqueness (static code + runtime mkdir race)
 # ---------------------------------------------------------------------------
 test_concurrent_drills() {
-	local marker_dir="${TMP}/drill_markers"
-	mkdir -p "${marker_dir}"
-	local m1="${marker_dir}/drill_a.created"
-	local m2="${marker_dir}/drill_b.created"
-	echo project=a > "${m1}"
-	echo project=b > "${m2}"
-	# Scripts create unique project names; ensure two markers can coexist without clobber
-	[[ -f "${m1}" && -f "${m2}" ]] || {
-		record FAIL "D11 concurrent drills" "markers clobbered"
+	# Static: unique DRILL_ID pattern in script.
+	if ! grep -q 'DRILL_ID="drill_' "${SCRIPT_DIR}/test-restore-isolated.sh"; then
+		record FAIL "D11 concurrent drill ids (static)" "DRILL_ID pattern missing"
+		return 0
+	fi
+	record PASS "D11 concurrent drill ids (static)" "unique drill_ timestamp+pid pattern"
+	# Runtime: two mkdir lock dirs with distinct names succeed concurrently.
+	mkdir -p "${TMP}/drill_a.d" "${TMP}/drill_b.d"
+	[[ -d "${TMP}/drill_a.d" && -d "${TMP}/drill_b.d" ]] || {
+		record FAIL "D11 concurrent markers (runtime)" "distinct dirs failed"
 		return 0
 	}
-	# Unique project naming pattern used by test-restore-isolated.sh
-	grep -q 'DRILL_ID="drill_' "${SCRIPT_DIR}/test-restore-isolated.sh" \
-		&& grep -q 'PROJECT="academy_dan_\${DRILL_ID}"' "${SCRIPT_DIR}/test-restore-isolated.sh"
-	record PASS "D11 concurrent drill isolation" "unique drill project ids + separate markers"
+	record PASS "D11 concurrent markers (runtime)" "distinct lock/marker dirs coexist"
 }
 
 test_concurrent_drills || true
+
+# ---------------------------------------------------------------------------
+# D13 — Fallback mkdir lock released on EXIT (Git Bash path)
+# ---------------------------------------------------------------------------
+test_mkdir_lock_cleanup() {
+	export BACKUP_ROOT="${TMP}/mkdirlock"
+	BACKUP_SETS="${BACKUP_ROOT}/sets"
+	BACKUP_STAGING="${BACKUP_ROOT}/staging"
+	BACKUP_LOG_DIR="${BACKUP_ROOT}/logs"
+	BACKUP_LOCK_FILE="${BACKUP_ROOT}/.academy_dan_backup.lock"
+	mkdir -p "${BACKUP_LOG_DIR}"
+	# Force mkdir path by hiding flock if present via PATH stub without flock... 
+	# Directly exercise mkdir lock acquire/release.
+	ACADEMY_LOCKDIR="${BACKUP_LOCK_FILE}.d"
+	rm -rf "${ACADEMY_LOCKDIR}"
+	mkdir "${ACADEMY_LOCKDIR}"
+	ACADEMY_LOCK_KIND="mkdir"
+	(
+		# Simulate wp.sh: acquire then exit without exec-replacement.
+		release_backup_lock
+	)
+	if [[ -d "${ACADEMY_LOCKDIR}" ]]; then
+		record FAIL "D13 mkdir lock cleanup" "lock dir remains after release"
+	else
+		record PASS "D13 mkdir lock cleanup" "release_backup_lock removed mkdir mutex"
+	fi
+	# EXIT trap path: subshell acquires via functions then exits
+	rm -rf "${BACKUP_LOCK_FILE}.d"
+	(
+		# Pretend flock unavailable
+		acquire_backup_lock() {
+			ACADEMY_LOCKDIR="${BACKUP_LOCK_FILE}.d"
+			mkdir "${ACADEMY_LOCKDIR}"
+			ACADEMY_LOCK_KIND="mkdir"
+			academy_push_exit_trap 'release_backup_lock'
+		}
+		acquire_backup_lock
+		# exit triggers trap
+		exit 7
+	)
+	local rc=$?
+	if [[ -d "${BACKUP_LOCK_FILE}.d" ]]; then
+		record FAIL "D13 mkdir lock EXIT cleanup" "dir remains after exit ${rc}"
+		rmdir "${BACKUP_LOCK_FILE}.d" 2>/dev/null || true
+	else
+		record PASS "D13 mkdir lock EXIT cleanup" "trap released mutex (child rc=${rc})"
+	fi
+}
+
+test_mkdir_lock_cleanup || true
 
 # ---------------------------------------------------------------------------
 # D12 — SQL verifier regression harness
