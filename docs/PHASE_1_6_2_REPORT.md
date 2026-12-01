@@ -40,4 +40,5 @@ No routing/template/theme mismatch was found on the live local stack.
 
 ## 4. Codex audit tip
 
-See git SHA after commit on this branch. No merge/push/deploy.
+**SHA for control audit:** `7ec8bf4fe84986fa3739256665d9e6dbc4457488`  
+Branch: `feature/phase-1-6-portal-design`. No merge/push/deploy.
