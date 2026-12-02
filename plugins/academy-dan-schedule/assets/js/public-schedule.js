@@ -1,9 +1,20 @@
 /**
  * Public schedule renderer for academy-dan-schedule plugin.
  * Filters by stable group_id / teacher_id / room_id for the active view.
+ *
+ * Phase 2.2 hardening:
+ * - Re-entrancy guard around render() (Chrome can fire select "change" while
+ *   options are rebuilt, which previously could wipe or thrash the grid).
+ * - Event delegation for mobile day tabs (survives innerHTML redraws; better
+ *   with touch scrolling containers).
+ * - Visible day heading so day switches are obvious even when lessons match.
+ * - Preserve weekday index when flipping weeks (do not force "today").
+ * - Persist view/entity/day in localStorage for reload continuity.
  */
 (function () {
 	'use strict'
+
+	var STORAGE_KEY = 'academy_dan_schedule_finder'
 
 	function ready(fn) {
 		if (document.readyState !== 'loading') {
@@ -14,14 +25,17 @@
 	}
 
 	function formatRuDate(iso) {
-		var parts = iso.split('-')
+		var parts = String(iso || '').split('-')
+		if (parts.length < 3) {
+			return iso || ''
+		}
 		return parts[2] + '.' + parts[1]
 	}
 
 	function periodMap(periods) {
 		var map = {}
-		periods.forEach(function (p) {
-			map[p.pair] = p
+		;(periods || []).forEach(function (p) {
+			map[String(p.pair)] = p
 		})
 		return map
 	}
@@ -65,6 +79,29 @@
 		}
 	}
 
+	function readStored() {
+		try {
+			return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+		} catch (e) {
+			return null
+		}
+	}
+
+	function writeStored(mode, entity, dayIndex) {
+		try {
+			localStorage.setItem(
+				STORAGE_KEY,
+				JSON.stringify({
+					mode: mode,
+					entity: String(entity),
+					dayIndex: typeof dayIndex === 'number' ? dayIndex : 0,
+				})
+			)
+		} catch (e) {
+			/* private mode / quota */
+		}
+	}
+
 	/**
 	 * Keep only lessons belonging to the selected entity in the active view.
 	 * Must use stable ids — never a mixed entities[] bag.
@@ -82,9 +119,6 @@
 		})
 	}
 
-	/**
-	 * Mode-dependent secondary lines under the subject title.
-	 */
 	function lessonLines(lesson, view) {
 		if (view === 'teachers') {
 			return {
@@ -105,7 +139,7 @@
 	}
 
 	function lessonHtml(lesson, view, periods) {
-		var p = periods[lesson.pair] || { start: '—', end: '—' }
+		var p = periods[String(lesson.pair)] || { start: '—', end: '—' }
 		var lines = lessonLines(lesson, view)
 		var cls = 'ad-lesson-card'
 		if (lesson.status === 'replace_teacher' || lesson.status === 'replace_room') {
@@ -179,14 +213,23 @@
 		}
 
 		// Theme portal.js also ships a schedule renderer for demo fallback.
-		// Skip when this plugin payload is present so handlers are not doubled.
+		// Mark bound early so the theme path never double-binds handlers.
 		root.setAttribute('data-ads-bound', '1')
 
+		var stored = readStored()
+		var urlParams = new URLSearchParams(window.location.search || '')
+		var urlView = urlParams.get('view')
+		var urlEntity = urlParams.get('entity')
+
 		var state = {
-			view: data.view || 'groups',
-			entity: data.entity || '',
+			view: urlView || data.view || (stored && stored.mode) || 'groups',
+			entity: urlEntity || data.entity || (stored && stored.entity) || '',
 			weekIndex: 0,
-			dayIndex: 0,
+			dayIndex: stored && typeof stored.dayIndex === 'number' ? stored.dayIndex : 0,
+		}
+
+		if (['groups', 'teachers', 'rooms'].indexOf(state.view) === -1) {
+			state.view = 'groups'
 		}
 
 		data.weeks.forEach(function (week, idx) {
@@ -202,37 +245,68 @@
 		var mobileMount = root.querySelector('[data-ad-mobile-schedule]')
 		var desktopMount = root.querySelector('[data-ad-desktop-schedule]')
 		var noticeEl = root.querySelector('[data-ad-schedule-notice]')
+		var rendering = false
+		var suppressChange = false
+		var dayDelegated = false
 
 		function currentWeek() {
 			return data.weeks[state.weekIndex] || data.weeks[0]
 		}
 
 		function fillSelect() {
+			if (!select) {
+				return
+			}
 			var list = (data.entities && data.entities[state.view]) || []
 			var exists = false
-			select.innerHTML = ''
+			var html = ''
 			list.forEach(function (item) {
-				var opt = document.createElement('option')
-				opt.value = item.id
-				opt.textContent = item.label
-				if (String(item.id) === String(state.entity)) {
+				var id = String(item.id)
+				var selected = id === String(state.entity)
+				if (selected) {
 					exists = true
-					opt.selected = true
 				}
-				select.appendChild(opt)
+				html +=
+					'<option value="' +
+					escapeHtml(id) +
+					'"' +
+					(selected ? ' selected' : '') +
+					'>' +
+					escapeHtml(item.label) +
+					'</option>'
 			})
+			suppressChange = true
+			select.innerHTML = html
 			if (!exists && list[0]) {
-				state.entity = list[0].id
-				select.value = state.entity
+				state.entity = String(list[0].id)
 			}
+			select.value = String(state.entity)
+			// Release on next tick so Chrome's synthetic change (if any) is ignored.
+			setTimeout(function () {
+				suppressChange = false
+			}, 0)
 		}
 
 		function filteredForDay(day) {
 			return filterLessons(day ? day.lessons : [], state.view, state.entity)
 		}
 
+		function lessonForPair(day, pair) {
+			var want = String(pair)
+			var found = null
+			filteredForDay(day).forEach(function (item) {
+				if (String(item.pair) === want) {
+					found = item
+				}
+			})
+			return found
+		}
+
 		function renderMobile(week) {
-			if (!week.published) {
+			if (!mobileMount) {
+				return
+			}
+			if (!week || !week.published) {
 				mobileMount.innerHTML =
 					'<div class="ad-unpublished" role="status">' +
 					'<h2>Расписание не опубликовано</h2>' +
@@ -242,7 +316,11 @@
 			}
 
 			var days = week.days || []
-			if (state.dayIndex >= days.length) {
+			if (!days.length) {
+				mobileMount.innerHTML = '<div class="ad-alert ad-alert--empty">Нет учебных дней</div>'
+				return
+			}
+			if (state.dayIndex < 0 || state.dayIndex >= days.length) {
 				state.dayIndex = 0
 			}
 
@@ -281,25 +359,27 @@
 					.join('')
 			}
 
+			// Visible day heading (not screen-reader-only) so day switches are obvious
+			// even when lesson titles happen to match across days.
 			mobileMount.innerHTML =
 				tabsHtml +
-				'<div class="ad-schedule-panel" role="tabpanel">' +
-				'<h2 class="screen-reader-text">' +
+				'<div class="ad-schedule-panel" role="tabpanel" data-ad-day-panel="' +
+				state.dayIndex +
+				'">' +
+				'<h2 class="ad-day-heading">' +
 				escapeHtml((day && day.weekday_full) || '') +
-				'</h2>' +
+				' <span class="ad-day-heading__date">' +
+				escapeHtml(day ? formatRuDate(day.date) : '') +
+				'</span></h2>' +
 				body +
 				'</div>'
-
-			mobileMount.querySelectorAll('[data-ad-day-index]').forEach(function (btn) {
-				btn.addEventListener('click', function () {
-					state.dayIndex = parseInt(btn.getAttribute('data-ad-day-index'), 10) || 0
-					render()
-				})
-			})
 		}
 
 		function renderDesktop(week) {
-			if (!week.published) {
+			if (!desktopMount) {
+				return
+			}
+			if (!week || !week.published) {
 				desktopMount.innerHTML =
 					'<div class="ad-unpublished" role="status">' +
 					'<h2>Расписание не опубликовано</h2>' +
@@ -327,14 +407,14 @@
 					'">' +
 					escapeHtml(day.weekday_full) +
 					'<br><span>' +
-					escapeHtml(formatRuDate(day.date) + '.' + day.date.slice(0, 4)) +
+					escapeHtml(formatRuDate(day.date) + '.' + String(day.date).slice(0, 4)) +
 					'</span>' +
 					'</th>'
 			})
 			html += '</tr></thead><tbody>'
 
 			pairs.forEach(function (pair) {
-				var p = periods[pair]
+				var p = periods[String(pair)] || { start: '—', end: '—' }
 				html +=
 					'<tr><th scope="row" class="ad-time-col">' +
 					escapeHtml(String(pair)) +
@@ -342,12 +422,7 @@
 					escapeHtml(p.start + '–' + p.end) +
 					'</th>'
 				days.forEach(function (day) {
-					var lesson = null
-					filteredForDay(day).forEach(function (item) {
-						if (item.pair === pair) {
-							lesson = item
-						}
-					})
+					var lesson = lessonForPair(day, pair)
 					var tdClass = []
 					if (day.date === week.today) {
 						tdClass.push('is-today')
@@ -380,21 +455,55 @@
 			})
 		}
 
+		function persist() {
+			writeStored(state.view, state.entity, state.dayIndex)
+		}
+
 		function render() {
-			var week = currentWeek()
-			if (rangeEl) {
-				rangeEl.textContent = week.range_label || ''
+			if (rendering) {
+				return
 			}
-			if (noticeEl && data.notice) {
-				noticeEl.textContent = data.notice
+			rendering = true
+			try {
+				var week = currentWeek()
+				if (rangeEl) {
+					rangeEl.textContent = (week && week.range_label) || ''
+				}
+				if (noticeEl && data.notice) {
+					noticeEl.textContent = data.notice
+				}
+				tabs.forEach(function (tab) {
+					var on = tab.getAttribute('data-ad-schedule-tab') === state.view
+					tab.setAttribute('aria-selected', on ? 'true' : 'false')
+				})
+				fillSelect()
+				renderMobile(week)
+				renderDesktop(week)
+				persist()
+			} finally {
+				rendering = false
 			}
-			tabs.forEach(function (tab) {
-				var on = tab.getAttribute('data-ad-schedule-tab') === state.view
-				tab.setAttribute('aria-selected', on ? 'true' : 'false')
+		}
+
+		// Delegate day-tab clicks once on the mobile mount (survives redraws).
+		if (mobileMount && !dayDelegated) {
+			dayDelegated = true
+			mobileMount.addEventListener('click', function (ev) {
+				var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ad-day-index]') : null
+				if (!btn || !mobileMount.contains(btn)) {
+					return
+				}
+				ev.preventDefault()
+				var idx = parseInt(btn.getAttribute('data-ad-day-index'), 10)
+				if (isNaN(idx)) {
+					return
+				}
+				if (idx === state.dayIndex) {
+					return
+				}
+				state.dayIndex = idx
+				render()
 			})
-			fillSelect()
-			renderMobile(week)
-			renderDesktop(week)
 		}
 
 		tabs.forEach(function (tab) {
@@ -402,24 +511,34 @@
 				state.view = tab.getAttribute('data-ad-schedule-tab')
 				setEntityLabel(root, state.view)
 				fillSelect()
-				state.entity = select.value
+				state.entity = select ? select.value : state.entity
 				render()
 			})
 		})
 
-		select.addEventListener('change', function () {
-			state.entity = select.value
-			render()
-		})
+		if (select) {
+			select.addEventListener('change', function () {
+				if (suppressChange || rendering) {
+					return
+				}
+				state.entity = select.value
+				render()
+			})
+		}
 
 		root.querySelectorAll('[data-ad-week]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
 				var action = btn.getAttribute('data-ad-week')
+				var prevDay = state.dayIndex
 				if (action === 'prev') {
 					state.weekIndex = Math.max(0, state.weekIndex - 1)
+					// Keep the same weekday column when flipping weeks.
+					state.dayIndex = prevDay
 				} else if (action === 'next') {
 					state.weekIndex = Math.min(data.weeks.length - 1, state.weekIndex + 1)
+					state.dayIndex = prevDay
 				} else {
+					// «Сегодня» — jump to published week containing today when possible.
 					state.weekIndex = 0
 					data.weeks.forEach(function (week, idx) {
 						if (week.id === data.week) {
@@ -428,15 +547,19 @@
 					})
 					syncTodayDay(currentWeek())
 				}
-				if (action !== 'current') {
-					syncTodayDay(currentWeek())
+				var week = currentWeek()
+				if (week && week.days && state.dayIndex >= week.days.length) {
+					state.dayIndex = Math.max(0, week.days.length - 1)
 				}
 				render()
 			})
 		})
 
 		setEntityLabel(root, state.view)
-		syncTodayDay(currentWeek())
+		// Only snap to "today" on first paint when no stored/explicit day.
+		if (!(stored && typeof stored.dayIndex === 'number') && !urlEntity) {
+			syncTodayDay(currentWeek())
+		}
 		render()
 	}
 

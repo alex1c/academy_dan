@@ -49,46 +49,52 @@ add_action(
 add_action(
 	'wp_enqueue_scripts',
 	static function () {
-		$ver = wp_get_theme()->get('Version');
+		$dir = get_stylesheet_directory();
 		$uri = get_stylesheet_directory_uri();
+		// Theme Version + filemtime so Chrome does not keep a stale portal.js/CSS after hotfix.
+		$ver = wp_get_theme()->get('Version');
+		$asset_ver = static function ($relative) use ($dir, $ver) {
+			$path = $dir . $relative;
+			return $ver . '.' . (string) (is_readable($path) ? filemtime($path) : 0);
+		};
 
 		// Parent Kadence styles remain; child adds the portal shell.
 		wp_enqueue_style(
 			'academy-dan-tokens',
 			$uri . '/assets/css/design-tokens.css',
 			array(),
-			$ver
+			$asset_ver('/assets/css/design-tokens.css')
 		);
 		wp_enqueue_style(
 			'academy-dan-components',
 			$uri . '/assets/css/components.css',
 			array('academy-dan-tokens'),
-			$ver
+			$asset_ver('/assets/css/components.css')
 		);
 		wp_enqueue_style(
 			'academy-dan-layout',
 			$uri . '/assets/css/layout.css',
 			array('academy-dan-components'),
-			$ver
+			$asset_ver('/assets/css/layout.css')
 		);
 		wp_enqueue_style(
 			'academy-dan-schedule',
 			$uri . '/assets/css/schedule-demo.css',
 			array('academy-dan-layout'),
-			$ver
+			$asset_ver('/assets/css/schedule-demo.css')
 		);
 		wp_enqueue_style(
 			'academy-dan-child',
 			get_stylesheet_uri(),
 			array('academy-dan-schedule'),
-			$ver
+			$asset_ver('/style.css')
 		);
 
 		wp_enqueue_script(
 			'academy-dan-portal',
 			$uri . '/assets/js/portal.js',
 			array(),
-			$ver,
+			$asset_ver('/assets/js/portal.js'),
 			true
 		);
 	},

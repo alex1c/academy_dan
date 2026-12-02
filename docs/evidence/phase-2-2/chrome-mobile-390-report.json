@@ -1,0 +1,1473 @@
+{
+  "url": "https://node.forest-music.ru",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "isMobile": true,
+  "timeline": [
+    {
+      "ms": 500,
+      "snap": {
+        "title": "Расписание — Портал расписания — СПб МТА (демо) — Демонстрационная площадка",
+        "bound": "1",
+        "bodyClass": "wp-singular page-template page-template-page-templates page-template-schedule-demo page-template-page-templatesschedule-demo-php page page-id-6 wp-embed-responsive wp-theme-kadence wp-child-theme-academy-dan-child academy-dan-portal footer-on-bottom hide-focus-outline link-style-standard content-title-style-above content-width-normal content-style-boxed content-vertical-padding-show non-transparent-header mobile-non-transparent-header",
+        "mains": [
+          {
+            "sel": "#ad-main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": "main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-page",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-shell",
+            "tag": "DIV",
+            "className": "ad-shell ad-site-header__inner",
+            "display": "flex",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "72.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 72.0625,
+              "top": 0
+            },
+            "childCount": 3,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "[data-ad-schedule]",
+            "tag": "DIV",
+            "className": "ad-schedule",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "880.297px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 880.296875,
+              "top": 186.75
+            },
+            "childCount": 3,
+            "textLen": 729,
+            "textHead": "Группы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)\nСВ-107 (демо)\nСВ-108 (демо)\nСВ-"
+          },
+          {
+            "sel": "[data-ad-mobile-schedule]",
+            "tag": "DIV",
+            "className": "ad-mobile-only",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "562.531px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 562.53125,
+              "top": 504.515625
+            },
+            "childCount": 2,
+            "textLen": 270,
+            "textHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСреда\n1 пара\n09:00–10:30\nМатематика (демо)\n\nПреподаватель Демо 01\n\nкаб. D01\n2 пара\n10:45–12:15\nФизика (дем"
+          },
+          {
+            "sel": "[data-ad-desktop-schedule]",
+            "tag": "DIV",
+            "className": "ad-desktop-only",
+            "display": "none",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "auto",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 0,
+              "h": 0,
+              "top": 0
+            },
+            "childCount": 1,
+            "textLen": 1022,
+            "textHead": "ПараПонедельник30.11.2026Вторник01.12.2026Среда02.12.2026Четверг03.12.2026Пятница04.12.2026Суббота05.12.2026109:00–10:30Математика (демо)Преподаватель Демо 28ка"
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          {
+            "sel": "header",
+            "tag": "HEADER",
+            "className": "ad-site-header",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "73.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "sticky",
+            "rect": {
+              "w": 390,
+              "h": 73.0625,
+              "top": 0
+            },
+            "childCount": 2,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "footer",
+            "tag": "FOOTER",
+            "className": "ad-site-footer is-compact",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "568.703px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 568.703125,
+              "top": 1111.046875
+            },
+            "childCount": 2,
+            "textLen": 343,
+            "textHead": "СПб МТА им. адм. Д. Н. Сенявина\n\nПортал расписания\n\nОфициальный сайт академии\n\nКонтакты\n+7 (812) 620-87-08\ninfo.spbmta@obr.gov.spb.ru\nРазделы\nГлавная\nРасписание"
+          }
+        ],
+        "scheduleHtmlLen": 10247,
+        "dayTabs": 6,
+        "scripts": [
+          "https://node.forest-music.ru/wp-content/themes/kadence/assets/js/navigation.min.js?ver=1.6.0.1",
+          "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/js/portal.js?ver=0.3.2",
+          "https://node.forest-music.ru/wp-content/plugins/academy-dan-schedule/assets/js/public-schedule.js?ver=0.2.3"
+        ],
+        "errors": []
+      }
+    },
+    {
+      "ms": 1000,
+      "snap": {
+        "title": "Расписание — Портал расписания — СПб МТА (демо) — Демонстрационная площадка",
+        "bound": "1",
+        "bodyClass": "wp-singular page-template page-template-page-templates page-template-schedule-demo page-template-page-templatesschedule-demo-php page page-id-6 wp-embed-responsive wp-theme-kadence wp-child-theme-academy-dan-child academy-dan-portal footer-on-bottom hide-focus-outline link-style-standard content-title-style-above content-width-normal content-style-boxed content-vertical-padding-show non-transparent-header mobile-non-transparent-header",
+        "mains": [
+          {
+            "sel": "#ad-main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": "main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-page",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-shell",
+            "tag": "DIV",
+            "className": "ad-shell ad-site-header__inner",
+            "display": "flex",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "72.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 72.0625,
+              "top": 0
+            },
+            "childCount": 3,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "[data-ad-schedule]",
+            "tag": "DIV",
+            "className": "ad-schedule",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "880.297px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 880.296875,
+              "top": 186.75
+            },
+            "childCount": 3,
+            "textLen": 729,
+            "textHead": "Группы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)\nСВ-107 (демо)\nСВ-108 (демо)\nСВ-"
+          },
+          {
+            "sel": "[data-ad-mobile-schedule]",
+            "tag": "DIV",
+            "className": "ad-mobile-only",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "562.531px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 562.53125,
+              "top": 504.515625
+            },
+            "childCount": 2,
+            "textLen": 270,
+            "textHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСреда\n1 пара\n09:00–10:30\nМатематика (демо)\n\nПреподаватель Демо 01\n\nкаб. D01\n2 пара\n10:45–12:15\nФизика (дем"
+          },
+          {
+            "sel": "[data-ad-desktop-schedule]",
+            "tag": "DIV",
+            "className": "ad-desktop-only",
+            "display": "none",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "auto",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 0,
+              "h": 0,
+              "top": 0
+            },
+            "childCount": 1,
+            "textLen": 1022,
+            "textHead": "ПараПонедельник30.11.2026Вторник01.12.2026Среда02.12.2026Четверг03.12.2026Пятница04.12.2026Суббота05.12.2026109:00–10:30Математика (демо)Преподаватель Демо 28ка"
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          {
+            "sel": "header",
+            "tag": "HEADER",
+            "className": "ad-site-header",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "73.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "sticky",
+            "rect": {
+              "w": 390,
+              "h": 73.0625,
+              "top": 0
+            },
+            "childCount": 2,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "footer",
+            "tag": "FOOTER",
+            "className": "ad-site-footer is-compact",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "568.703px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 568.703125,
+              "top": 1111.046875
+            },
+            "childCount": 2,
+            "textLen": 343,
+            "textHead": "СПб МТА им. адм. Д. Н. Сенявина\n\nПортал расписания\n\nОфициальный сайт академии\n\nКонтакты\n+7 (812) 620-87-08\ninfo.spbmta@obr.gov.spb.ru\nРазделы\nГлавная\nРасписание"
+          }
+        ],
+        "scheduleHtmlLen": 10247,
+        "dayTabs": 6,
+        "scripts": [
+          "https://node.forest-music.ru/wp-content/themes/kadence/assets/js/navigation.min.js?ver=1.6.0.1",
+          "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/js/portal.js?ver=0.3.2",
+          "https://node.forest-music.ru/wp-content/plugins/academy-dan-schedule/assets/js/public-schedule.js?ver=0.2.3"
+        ],
+        "errors": []
+      }
+    },
+    {
+      "ms": 3000,
+      "snap": {
+        "title": "Расписание — Портал расписания — СПб МТА (демо) — Демонстрационная площадка",
+        "bound": "1",
+        "bodyClass": "wp-singular page-template page-template-page-templates page-template-schedule-demo page-template-page-templatesschedule-demo-php page page-id-6 wp-embed-responsive wp-theme-kadence wp-child-theme-academy-dan-child academy-dan-portal footer-on-bottom hide-focus-outline link-style-standard content-title-style-above content-width-normal content-style-boxed content-vertical-padding-show non-transparent-header mobile-non-transparent-header",
+        "mains": [
+          {
+            "sel": "#ad-main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": "main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-page",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-shell",
+            "tag": "DIV",
+            "className": "ad-shell ad-site-header__inner",
+            "display": "flex",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "72.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 72.0625,
+              "top": 0
+            },
+            "childCount": 3,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "[data-ad-schedule]",
+            "tag": "DIV",
+            "className": "ad-schedule",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "880.297px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 880.296875,
+              "top": 186.75
+            },
+            "childCount": 3,
+            "textLen": 729,
+            "textHead": "Группы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)\nСВ-107 (демо)\nСВ-108 (демо)\nСВ-"
+          },
+          {
+            "sel": "[data-ad-mobile-schedule]",
+            "tag": "DIV",
+            "className": "ad-mobile-only",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "562.531px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 562.53125,
+              "top": 504.515625
+            },
+            "childCount": 2,
+            "textLen": 270,
+            "textHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСреда\n1 пара\n09:00–10:30\nМатематика (демо)\n\nПреподаватель Демо 01\n\nкаб. D01\n2 пара\n10:45–12:15\nФизика (дем"
+          },
+          {
+            "sel": "[data-ad-desktop-schedule]",
+            "tag": "DIV",
+            "className": "ad-desktop-only",
+            "display": "none",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "auto",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 0,
+              "h": 0,
+              "top": 0
+            },
+            "childCount": 1,
+            "textLen": 1022,
+            "textHead": "ПараПонедельник30.11.2026Вторник01.12.2026Среда02.12.2026Четверг03.12.2026Пятница04.12.2026Суббота05.12.2026109:00–10:30Математика (демо)Преподаватель Демо 28ка"
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          {
+            "sel": "header",
+            "tag": "HEADER",
+            "className": "ad-site-header",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "73.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "sticky",
+            "rect": {
+              "w": 390,
+              "h": 73.0625,
+              "top": 0
+            },
+            "childCount": 2,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "footer",
+            "tag": "FOOTER",
+            "className": "ad-site-footer is-compact",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "568.703px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 568.703125,
+              "top": 1111.046875
+            },
+            "childCount": 2,
+            "textLen": 343,
+            "textHead": "СПб МТА им. адм. Д. Н. Сенявина\n\nПортал расписания\n\nОфициальный сайт академии\n\nКонтакты\n+7 (812) 620-87-08\ninfo.spbmta@obr.gov.spb.ru\nРазделы\nГлавная\nРасписание"
+          }
+        ],
+        "scheduleHtmlLen": 10247,
+        "dayTabs": 6,
+        "scripts": [
+          "https://node.forest-music.ru/wp-content/themes/kadence/assets/js/navigation.min.js?ver=1.6.0.1",
+          "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/js/portal.js?ver=0.3.2",
+          "https://node.forest-music.ru/wp-content/plugins/academy-dan-schedule/assets/js/public-schedule.js?ver=0.2.3"
+        ],
+        "errors": []
+      }
+    },
+    {
+      "ms": 5000,
+      "snap": {
+        "title": "Расписание — Портал расписания — СПб МТА (демо) — Демонстрационная площадка",
+        "bound": "1",
+        "bodyClass": "wp-singular page-template page-template-page-templates page-template-schedule-demo page-template-page-templatesschedule-demo-php page page-id-6 wp-embed-responsive wp-theme-kadence wp-child-theme-academy-dan-child academy-dan-portal footer-on-bottom hide-focus-outline link-style-standard content-title-style-above content-width-normal content-style-boxed content-vertical-padding-show non-transparent-header mobile-non-transparent-header",
+        "mains": [
+          {
+            "sel": "#ad-main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": "main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-page",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-shell",
+            "tag": "DIV",
+            "className": "ad-shell ad-site-header__inner",
+            "display": "flex",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "72.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 72.0625,
+              "top": 0
+            },
+            "childCount": 3,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "[data-ad-schedule]",
+            "tag": "DIV",
+            "className": "ad-schedule",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "880.297px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 880.296875,
+              "top": 186.75
+            },
+            "childCount": 3,
+            "textLen": 729,
+            "textHead": "Группы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)\nСВ-107 (демо)\nСВ-108 (демо)\nСВ-"
+          },
+          {
+            "sel": "[data-ad-mobile-schedule]",
+            "tag": "DIV",
+            "className": "ad-mobile-only",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "562.531px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 562.53125,
+              "top": 504.515625
+            },
+            "childCount": 2,
+            "textLen": 270,
+            "textHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСреда\n1 пара\n09:00–10:30\nМатематика (демо)\n\nПреподаватель Демо 01\n\nкаб. D01\n2 пара\n10:45–12:15\nФизика (дем"
+          },
+          {
+            "sel": "[data-ad-desktop-schedule]",
+            "tag": "DIV",
+            "className": "ad-desktop-only",
+            "display": "none",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "auto",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 0,
+              "h": 0,
+              "top": 0
+            },
+            "childCount": 1,
+            "textLen": 1022,
+            "textHead": "ПараПонедельник30.11.2026Вторник01.12.2026Среда02.12.2026Четверг03.12.2026Пятница04.12.2026Суббота05.12.2026109:00–10:30Математика (демо)Преподаватель Демо 28ка"
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          {
+            "sel": "header",
+            "tag": "HEADER",
+            "className": "ad-site-header",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "73.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "sticky",
+            "rect": {
+              "w": 390,
+              "h": 73.0625,
+              "top": 0
+            },
+            "childCount": 2,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "footer",
+            "tag": "FOOTER",
+            "className": "ad-site-footer is-compact",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "568.703px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 568.703125,
+              "top": 1111.046875
+            },
+            "childCount": 2,
+            "textLen": 343,
+            "textHead": "СПб МТА им. адм. Д. Н. Сенявина\n\nПортал расписания\n\nОфициальный сайт академии\n\nКонтакты\n+7 (812) 620-87-08\ninfo.spbmta@obr.gov.spb.ru\nРазделы\nГлавная\nРасписание"
+          }
+        ],
+        "scheduleHtmlLen": 10247,
+        "dayTabs": 6,
+        "scripts": [
+          "https://node.forest-music.ru/wp-content/themes/kadence/assets/js/navigation.min.js?ver=1.6.0.1",
+          "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/js/portal.js?ver=0.3.2",
+          "https://node.forest-music.ru/wp-content/plugins/academy-dan-schedule/assets/js/public-schedule.js?ver=0.2.3"
+        ],
+        "errors": []
+      }
+    },
+    {
+      "ms": 10000,
+      "snap": {
+        "title": "Расписание — Портал расписания — СПб МТА (демо) — Демонстрационная площадка",
+        "bound": "1",
+        "bodyClass": "wp-singular page-template page-template-page-templates page-template-schedule-demo page-template-page-templatesschedule-demo-php page page-id-6 wp-embed-responsive wp-theme-kadence wp-child-theme-academy-dan-child academy-dan-portal footer-on-bottom hide-focus-outline link-style-standard content-title-style-above content-width-normal content-style-boxed content-vertical-padding-show non-transparent-header mobile-non-transparent-header",
+        "mains": [
+          {
+            "sel": "#ad-main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": "main",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-page",
+            "tag": "MAIN",
+            "className": "ad-page",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "1037.98px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 1037.984375,
+              "top": 73.0625
+            },
+            "childCount": 1,
+            "textLen": 761,
+            "textHead": "Главная · Расписание\nРасписание\nГруппы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)"
+          },
+          {
+            "sel": ".ad-shell",
+            "tag": "DIV",
+            "className": "ad-shell ad-site-header__inner",
+            "display": "flex",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "72.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 72.0625,
+              "top": 0
+            },
+            "childCount": 3,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "[data-ad-schedule]",
+            "tag": "DIV",
+            "className": "ad-schedule",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "880.297px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 880.296875,
+              "top": 186.75
+            },
+            "childCount": 3,
+            "textLen": 729,
+            "textHead": "Группы\nПреподаватели\nКабинеты\nУчебная группа\nСВ-101 (демо)\nСВ-102 (демо)\nСВ-103 (демо)\nСВ-104 (демо)\nСВ-105 (демо)\nСВ-106 (демо)\nСВ-107 (демо)\nСВ-108 (демо)\nСВ-"
+          },
+          {
+            "sel": "[data-ad-mobile-schedule]",
+            "tag": "DIV",
+            "className": "ad-mobile-only",
+            "display": "grid",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "562.531px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 358,
+              "h": 562.53125,
+              "top": 504.515625
+            },
+            "childCount": 2,
+            "textLen": 270,
+            "textHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСреда\n1 пара\n09:00–10:30\nМатематика (демо)\n\nПреподаватель Демо 01\n\nкаб. D01\n2 пара\n10:45–12:15\nФизика (дем"
+          },
+          {
+            "sel": "[data-ad-desktop-schedule]",
+            "tag": "DIV",
+            "className": "ad-desktop-only",
+            "display": "none",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "auto",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 0,
+              "h": 0,
+              "top": 0
+            },
+            "childCount": 1,
+            "textLen": 1022,
+            "textHead": "ПараПонедельник30.11.2026Вторник01.12.2026Среда02.12.2026Четверг03.12.2026Пятница04.12.2026Суббота05.12.2026109:00–10:30Математика (демо)Преподаватель Демо 28ка"
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          {
+            "sel": "header",
+            "tag": "HEADER",
+            "className": "ad-site-header",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "73.0625px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "sticky",
+            "rect": {
+              "w": 390,
+              "h": 73.0625,
+              "top": 0
+            },
+            "childCount": 2,
+            "textLen": 43,
+            "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+          },
+          {
+            "sel": "footer",
+            "tag": "FOOTER",
+            "className": "ad-site-footer is-compact",
+            "display": "block",
+            "visibility": "visible",
+            "opacity": "1",
+            "height": "568.703px",
+            "maxHeight": "none",
+            "overflow": "visible",
+            "overflowY": "visible",
+            "transform": "none",
+            "position": "static",
+            "rect": {
+              "w": 390,
+              "h": 568.703125,
+              "top": 1111.046875
+            },
+            "childCount": 2,
+            "textLen": 343,
+            "textHead": "СПб МТА им. адм. Д. Н. Сенявина\n\nПортал расписания\n\nОфициальный сайт академии\n\nКонтакты\n+7 (812) 620-87-08\ninfo.spbmta@obr.gov.spb.ru\nРазделы\nГлавная\nРасписание"
+          }
+        ],
+        "scheduleHtmlLen": 10247,
+        "dayTabs": 6,
+        "scripts": [
+          "https://node.forest-music.ru/wp-content/themes/kadence/assets/js/navigation.min.js?ver=1.6.0.1",
+          "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/js/portal.js?ver=0.3.2",
+          "https://node.forest-music.ru/wp-content/plugins/academy-dan-schedule/assets/js/public-schedule.js?ver=0.2.3"
+        ],
+        "errors": []
+      }
+    }
+  ],
+  "dayCount": 6,
+  "dayResults": [
+    {
+      "i": 0,
+      "selected": "true",
+      "beforeHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСреда\n1 пара\n09:00–10:30\nМатематика (демо)\n\nПр",
+      "afterHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nПонедельник\n1 пара\n09:00–10:30\nЗамена преподав",
+      "changed": true
+    },
+    {
+      "i": 1,
+      "selected": "true",
+      "beforeHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nПонедельник\n1 пара\n09:00–10:30\nЗамена преподав",
+      "afterHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nВторник\n1 пара\n09:00–10:30\nМатематика (демо)\n\n",
+      "changed": true
+    },
+    {
+      "i": 2,
+      "selected": "true",
+      "beforeHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nВторник\n1 пара\n09:00–10:30\nМатематика (демо)\n\n",
+      "afterHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСреда\n1 пара\n09:00–10:30\nМатематика (демо)\n\nПр",
+      "changed": true
+    },
+    {
+      "i": 3,
+      "selected": "true",
+      "beforeHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСреда\n1 пара\n09:00–10:30\nМатематика (демо)\n\nПр",
+      "afterHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nЧетверг\n1 пара\n09:00–10:30\nМатематика (демо)\n\n",
+      "changed": true
+    },
+    {
+      "i": 4,
+      "selected": "true",
+      "beforeHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nЧетверг\n1 пара\n09:00–10:30\nМатематика (демо)\n\n",
+      "afterHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nПятница\n1 пара\n09:00–10:30\nМатематика (демо)\n\n",
+      "changed": true
+    },
+    {
+      "i": 5,
+      "selected": "true",
+      "beforeHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nПятница\n1 пара\n09:00–10:30\nМатематика (демо)\n\n",
+      "afterHead": "Пн\n30.11\nВт\n01.12\nСр\n02.12\nЧт\n03.12\nПт\n04.12\nСб\n05.12\nСуббота\n1 пара\n09:00–10:30\nМатематика (демо)\n\n",
+      "changed": true
+    }
+  ],
+  "home": {
+    "title": "Портал расписания — СПб МТА (демо) — Демонстрационная площадка оперативного портала",
+    "bound": null,
+    "bodyClass": "home wp-singular page-template-default page page-id-5 wp-embed-responsive wp-theme-kadence wp-child-theme-academy-dan-child academy-dan-portal footer-on-bottom hide-focus-outline link-style-standard content-title-style-above content-width-normal content-style-boxed content-vertical-padding-show non-transparent-header mobile-non-transparent-header",
+    "mains": [
+      {
+        "sel": "#ad-main",
+        "tag": "MAIN",
+        "className": "",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "height": "2544.97px",
+        "maxHeight": "none",
+        "overflow": "visible",
+        "overflowY": "visible",
+        "transform": "none",
+        "position": "static",
+        "rect": {
+          "w": 390,
+          "h": 2544.96875,
+          "top": 73.0625
+        },
+        "childCount": 4,
+        "textLen": 1688,
+        "textHead": "Демо\nСПб МТА им. адм. Д. Н. Сенявина\n\nПортал расписания\n\nОперативная информация для студентов и преподавателей\n\nОткрыть расписание\nАктуальные замены\nНайти распи"
+      },
+      {
+        "sel": "main",
+        "tag": "MAIN",
+        "className": "",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "height": "2544.97px",
+        "maxHeight": "none",
+        "overflow": "visible",
+        "overflowY": "visible",
+        "transform": "none",
+        "position": "static",
+        "rect": {
+          "w": 390,
+          "h": 2544.96875,
+          "top": 73.0625
+        },
+        "childCount": 4,
+        "textLen": 1688,
+        "textHead": "Демо\nСПб МТА им. адм. Д. Н. Сенявина\n\nПортал расписания\n\nОперативная информация для студентов и преподавателей\n\nОткрыть расписание\nАктуальные замены\nНайти распи"
+      },
+      null,
+      {
+        "sel": ".ad-shell",
+        "tag": "DIV",
+        "className": "ad-shell ad-site-header__inner",
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "height": "72.0625px",
+        "maxHeight": "none",
+        "overflow": "visible",
+        "overflowY": "visible",
+        "transform": "none",
+        "position": "static",
+        "rect": {
+          "w": 358,
+          "h": 72.0625,
+          "top": 0
+        },
+        "childCount": 3,
+        "textLen": 43,
+        "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+      },
+      null,
+      null,
+      null,
+      {
+        "sel": "[data-ad-today-schedule]",
+        "tag": "DIV",
+        "className": "",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "height": "284.219px",
+        "maxHeight": "none",
+        "overflow": "visible",
+        "overflowY": "visible",
+        "transform": "none",
+        "position": "static",
+        "rect": {
+          "w": 308,
+          "h": 284.21875,
+          "top": 893.984375
+        },
+        "childCount": 1,
+        "textLen": 216,
+        "textHead": "1 пара · 09:00–10:30\nМатематика (демо)\nПреподаватель Демо 01 · каб. D01\n2 пара · 10:45–12:15\nФизика (демо)\nПреподаватель Демо 01 · каб. D01\n3 пара · 13:00–14:30"
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      {
+        "sel": "header",
+        "tag": "HEADER",
+        "className": "ad-site-header",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "height": "73.0625px",
+        "maxHeight": "none",
+        "overflow": "visible",
+        "overflowY": "visible",
+        "transform": "none",
+        "position": "sticky",
+        "rect": {
+          "w": 390,
+          "h": 73.0625,
+          "top": 0
+        },
+        "childCount": 2,
+        "textLen": 43,
+        "textHead": "СПб МТА\nПортал расписания\nРасписание\nМеню\n☰"
+      },
+      {
+        "sel": "footer",
+        "tag": "FOOTER",
+        "className": "ad-site-footer",
+        "display": "block",
+        "visibility": "visible",
+        "opacity": "1",
+        "height": "580.703px",
+        "maxHeight": "none",
+        "overflow": "visible",
+        "overflowY": "visible",
+        "transform": "none",
+        "position": "static",
+        "rect": {
+          "w": 390,
+          "h": 580.703125,
+          "top": 2618.03125
+        },
+        "childCount": 2,
+        "textLen": 343,
+        "textHead": "СПб МТА им. адм. Д. Н. Сенявина\n\nПортал расписания\n\nОфициальный сайт академии\n\nКонтакты\n+7 (812) 620-87-08\ninfo.spbmta@obr.gov.spb.ru\nРазделы\nГлавная\nРасписание"
+      }
+    ],
+    "scheduleHtmlLen": 0,
+    "dayTabs": 0,
+    "scripts": [
+      "https://node.forest-music.ru/wp-content/themes/kadence/assets/js/navigation.min.js?ver=1.6.0.1",
+      "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/js/portal.js?ver=0.3.2"
+    ],
+    "errors": []
+  },
+  "logs": [
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/css/design-tokens.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/css/components.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/css/schedule-demo.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/style.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/css/layout.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/js/portal.js?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/img/mark.svg"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/plugins/academy-dan-schedule/assets/js/public-schedule.js?ver=0.2.3"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/plugins/academy-dan-schedule/assets/css/public.css?ver=0.2.3"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/manrope-cyrillic-400.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/literata-cyrillic-600.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/manrope-latin-600.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/manrope-latin-400.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/literata-latin-600.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/manrope-cyrillic-600.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/css/design-tokens.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/css/components.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/css/layout.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/css/schedule-demo.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/style.css?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/img/mark.svg"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/js/portal.js?ver=0.3.2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/manrope-cyrillic-400.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/manrope-latin-400.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/manrope-cyrillic-600.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/manrope-latin-600.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/literata-cyrillic-600.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-content/themes/academy-dan-child/assets/fonts/literata-latin-600.woff2"
+    },
+    {
+      "t": "resp",
+      "status": 200,
+      "url": "https://node.forest-music.ru/wp-json/academy-dan/v1/public/schedule"
+    }
+  ]
+}

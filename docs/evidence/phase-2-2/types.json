@@ -1,0 +1,14 @@
+{
+  "period0": {
+    "pair": 1,
+    "start": "09:00",
+    "end": "10:30"
+  },
+  "periodPairType": "number",
+  "lessonPair": 1,
+  "lessonPairType": "number",
+  "entityId": "1",
+  "entityIdType": "string",
+  "strictEq": true,
+  "looseEq": true
+}

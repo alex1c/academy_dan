@@ -26,17 +26,22 @@ class ADS_Public {
 	 * Register public assets (enqueued on shortcode render).
 	 */
 	public static function register_assets() {
+		$css = ADS_PLUGIN_DIR . 'assets/css/public.css';
+		$js = ADS_PLUGIN_DIR . 'assets/js/public-schedule.js';
+		// Bust caches on file change (hosting/CDN may ignore query soft bumps).
+		$css_ver = ADS_VERSION . '.' . (string) (is_readable($css) ? filemtime($css) : 0);
+		$js_ver = ADS_VERSION . '.' . (string) (is_readable($js) ? filemtime($js) : 0);
 		wp_register_style(
 			'ads-public-schedule',
 			ADS_PLUGIN_URL . 'assets/css/public.css',
 			array(),
-			ADS_VERSION
+			$css_ver
 		);
 		wp_register_script(
 			'ads-public-schedule',
 			ADS_PLUGIN_URL . 'assets/js/public-schedule.js',
 			array(),
-			ADS_VERSION,
+			$js_ver,
 			true
 		);
 	}

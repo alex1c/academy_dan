@@ -146,18 +146,33 @@
 		var cachedWeeks = null
 		var cachedPeriods = null
 
+		var suppressFinderChange = false
+
 		function fillSelect(mode, preferred) {
 			var list = entities[mode] || []
-			select.innerHTML = ''
+			var html = ''
 			list.forEach(function (item) {
-				var opt = document.createElement('option')
-				opt.value = item.id
-				opt.textContent = item.label
-				if (preferred && String(item.id) === String(preferred)) {
-					opt.selected = true
-				}
-				select.appendChild(opt)
+				var id = String(item.id)
+				var selected = preferred && id === String(preferred)
+				html +=
+					'<option value="' +
+					id.replace(/"/g, '&quot;') +
+					'"' +
+					(selected ? ' selected' : '') +
+					'>' +
+					String(item.label) +
+					'</option>'
 			})
+			// Rebuild via html string + suppress change: Chrome may emit "change"
+			// when the selected <option> is destroyed mid-update.
+			suppressFinderChange = true
+			select.innerHTML = html
+			if (preferred) {
+				select.value = String(preferred)
+			}
+			setTimeout(function () {
+				suppressFinderChange = false
+			}, 0)
 		}
 
 		function weekLinkHref(mode, entity) {
@@ -259,7 +274,12 @@
 				setMode(tab.getAttribute('data-ad-finder-tab'))
 			})
 		})
-		select.addEventListener('change', refreshToday)
+		select.addEventListener('change', function () {
+			if (suppressFinderChange) {
+				return
+			}
+			refreshToday()
+		})
 
 		if (form) {
 			form.addEventListener('submit', function (ev) {
@@ -343,24 +363,35 @@
 			return data.weeks[state.weekIndex] || data.weeks[0]
 		}
 
+		var suppressScheduleChange = false
 		function fillSelect() {
 			var list = (data.entities && data.entities[state.view]) || []
 			var exists = false
-			select.innerHTML = ''
+			var html = ''
 			list.forEach(function (item) {
-				var opt = document.createElement('option')
-				opt.value = item.id
-				opt.textContent = item.label
-				if (item.id === state.entity) {
+				var id = String(item.id)
+				var selected = id === String(state.entity)
+				if (selected) {
 					exists = true
-					opt.selected = true
 				}
-				select.appendChild(opt)
+				html +=
+					'<option value="' +
+					id.replace(/"/g, '&quot;') +
+					'"' +
+					(selected ? ' selected' : '') +
+					'>' +
+					String(item.label) +
+					'</option>'
 			})
+			suppressScheduleChange = true
+			select.innerHTML = html
 			if (!exists && list[0]) {
-				state.entity = list[0].id
-				select.value = state.entity
+				state.entity = String(list[0].id)
 			}
+			select.value = String(state.entity)
+			setTimeout(function () {
+				suppressScheduleChange = false
+			}, 0)
 		}
 
 		function filterLessons(lessons) {
@@ -442,16 +473,33 @@
 
 			mobileMount.innerHTML =
 				tabsHtml +
-				'<div class="ad-schedule-panel" role="tabpanel">' +
-					'<h2 class="screen-reader-text">' + escapeHtml((day && day.weekday_full) || '') + '</h2>' +
+				'<div class="ad-schedule-panel" role="tabpanel" data-ad-day-panel="' +
+				state.dayIndex +
+				'">' +
+					'<h2 class="ad-day-heading">' +
+					escapeHtml((day && day.weekday_full) || '') +
+					' <span class="ad-day-heading__date">' +
+					escapeHtml(day ? formatRuDate(day.date) : '') +
+					'</span></h2>' +
 					body +
 				'</div>'
+		}
 
-			mobileMount.querySelectorAll('[data-ad-day-index]').forEach(function (btn) {
-				btn.addEventListener('click', function () {
-					state.dayIndex = parseInt(btn.getAttribute('data-ad-day-index'), 10) || 0
-					render()
-				})
+		// Delegate once — survives innerHTML redraws (mobile day tabs).
+		if (!mobileMount.getAttribute('data-ad-day-delegated')) {
+			mobileMount.setAttribute('data-ad-day-delegated', '1')
+			mobileMount.addEventListener('click', function (ev) {
+				var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ad-day-index]') : null
+				if (!btn || !mobileMount.contains(btn)) {
+					return
+				}
+				ev.preventDefault()
+				var idx = parseInt(btn.getAttribute('data-ad-day-index'), 10)
+				if (isNaN(idx) || idx === state.dayIndex) {
+					return
+				}
+				state.dayIndex = idx
+				render()
 			})
 		}
 
@@ -568,6 +616,9 @@
 		})
 
 		select.addEventListener('change', function () {
+			if (suppressScheduleChange) {
+				return
+			}
 			state.entity = select.value
 			render()
 		})

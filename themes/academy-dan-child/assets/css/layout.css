@@ -27,7 +27,12 @@ body.academy-dan-portal {
  */
 body.academy-dan-portal,
 body.academy-dan-portal.admin-bar {
-	overflow-x: clip;
+	/*
+	 * Use hidden (not clip): some Chromium builds combined overflow-x:clip with
+	 * scrollbar-gutter and wide tables in a way that visually collapsed the
+	 * main column after paint. hidden preserves the intent without that glitch.
+	 */
+	overflow-x: hidden;
 }
 
 body.academy-dan-portal #ad-main,

@@ -78,6 +78,10 @@
 	font-weight: 600;
 	cursor: pointer;
 	text-align: center;
+	/* Avoid 300ms tap delay / scroll-gesture stealing clicks on Chrome Android. */
+	touch-action: manipulation;
+	-webkit-user-select: none;
+	user-select: none;
 	line-height: 1.25;
 }
 
@@ -95,6 +99,21 @@
 
 .ad-day-tabs button[aria-selected="true"] small {
 	color: rgba(255, 255, 255, 0.85);
+}
+
+.ad-day-heading {
+	margin: 0 0 var(--ad-space-3);
+	font-family: var(--ad-font-display);
+	font-size: 1.15rem;
+	color: var(--ad-navy);
+	line-height: 1.3;
+}
+
+.ad-day-heading__date {
+	font-family: var(--ad-font-sans);
+	font-size: 0.95rem;
+	font-weight: 600;
+	color: var(--ad-text-muted);
 }
 
 .ad-day-tabs button.is-today:not([aria-selected="true"]) {
