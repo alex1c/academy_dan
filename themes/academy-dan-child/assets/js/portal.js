@@ -79,6 +79,53 @@
 		}
 	}
 
+	var STORAGE_KEY = 'academy_dan_schedule_finder'
+
+	function readStoredFinder() {
+		try {
+			return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+		} catch (e) {
+			return null
+		}
+	}
+
+	function writeStoredFinder(mode, entity) {
+		try {
+			localStorage.setItem(
+				STORAGE_KEY,
+				JSON.stringify({ mode: mode, entity: String(entity) })
+			)
+		} catch (e) {
+			/* ignore quota / private mode */
+		}
+	}
+
+	function filterLessonsByView(lessons, view, entityId) {
+		var id = String(entityId || '')
+		return (lessons || []).filter(function (lesson) {
+			if (view === 'teachers') {
+				return String(lesson.teacher_id || '') === id ||
+					(lesson.entities && !lesson.teacher_id && lesson.entities[1] === id)
+			}
+			if (view === 'rooms') {
+				return String(lesson.room_id || '') === id ||
+					(lesson.entities && !lesson.room_id && lesson.entities[2] === id)
+			}
+			return String(lesson.group_id || '') === id ||
+				(lesson.entities && !lesson.group_id && lesson.entities[0] === id)
+		})
+	}
+
+	function lessonLinesForView(lesson, view) {
+		if (view === 'teachers') {
+			return { line1: lesson.group || '—', line2: 'каб. ' + (lesson.room || '—') }
+		}
+		if (view === 'rooms') {
+			return { line1: lesson.group || '—', line2: lesson.teacher || '—' }
+		}
+		return { line1: lesson.teacher || '—', line2: 'каб. ' + (lesson.room || '—') }
+	}
+
 	function initHomeFinder() {
 		var root = document.querySelector('[data-ad-finder]')
 		if (!root) {
@@ -93,19 +140,109 @@
 		var select = root.querySelector('[data-ad-finder-select]')
 		var form = root.querySelector('form')
 		var tabs = root.querySelectorAll('[data-ad-finder-tab]')
+		var todayHost = root.querySelector('[data-ad-today-schedule]')
+		var scheduleUrl = root.getAttribute('data-schedule-api') || ''
+		var weekBtn = root.querySelector('[data-ad-week-link]')
+		var cachedWeeks = null
+		var cachedPeriods = null
 
-		function fillSelect(mode) {
+		function fillSelect(mode, preferred) {
 			var list = entities[mode] || []
 			select.innerHTML = ''
 			list.forEach(function (item) {
 				var opt = document.createElement('option')
 				opt.value = item.id
 				opt.textContent = item.label
+				if (preferred && String(item.id) === String(preferred)) {
+					opt.selected = true
+				}
 				select.appendChild(opt)
 			})
 		}
 
-		function setMode(mode) {
+		function weekLinkHref(mode, entity) {
+			var url = (form && form.getAttribute('action')) || '/raspisanie/'
+			return url + '?view=' + encodeURIComponent(mode) + '&entity=' + encodeURIComponent(entity)
+		}
+
+		function renderToday(mode, entity) {
+			if (!todayHost) {
+				return
+			}
+			if (!cachedWeeks || !cachedWeeks.length) {
+				todayHost.innerHTML =
+					'<div class="ad-alert ad-alert--empty" role="status">Опубликованное расписание пока отсутствует.</div>'
+				return
+			}
+			var today = cachedWeeks[0].today
+			var week = null
+			cachedWeeks.forEach(function (w) {
+				if (w.start <= today && w.end >= today) {
+					week = w
+				}
+			})
+			if (!week) {
+				week = cachedWeeks[0]
+			}
+			var day = null
+			;(week.days || []).forEach(function (d) {
+				if (d.date === today) {
+					day = d
+				}
+			})
+			var periods = {}
+			;(cachedPeriods || []).forEach(function (p) {
+				periods[p.pair] = p
+			})
+			if (!day) {
+				todayHost.innerHTML =
+					'<div class="ad-alert ad-alert--empty" role="status">Сегодня неучебный день или нет опубликованного дня.</div>'
+				return
+			}
+			var lessons = filterLessonsByView(day.lessons, mode, entity).slice().sort(function (a, b) {
+				return (a.pair || 0) - (b.pair || 0)
+			})
+			if (!lessons.length) {
+				todayHost.innerHTML =
+					'<div class="ad-alert ad-alert--empty" role="status">На сегодня занятий нет.</div>'
+				return
+			}
+			var html = '<ul class="ad-today-list">'
+			lessons.forEach(function (lesson) {
+				var p = periods[lesson.pair] || { start: '—', end: '—' }
+				var lines = lessonLinesForView(lesson, mode)
+				html +=
+					'<li class="ad-today-item">' +
+					'<div class="ad-today-item__time">' +
+					escapeHtml(String(lesson.pair)) +
+					' пара · ' +
+					escapeHtml(p.start + '–' + p.end) +
+					'</div>' +
+					'<div class="ad-today-item__title">' +
+					escapeHtml(lesson.title || '—') +
+					'</div>' +
+					'<div class="ad-today-item__meta">' +
+					escapeHtml(lines.line1) +
+					' · ' +
+					escapeHtml(lines.line2) +
+					'</div>' +
+					'</li>'
+			})
+			html += '</ul>'
+			todayHost.innerHTML = html
+		}
+
+		function refreshToday() {
+			var mode = root.getAttribute('data-mode') || 'groups'
+			var entity = select.value
+			writeStoredFinder(mode, entity)
+			if (weekBtn) {
+				weekBtn.setAttribute('href', weekLinkHref(mode, entity))
+			}
+			renderToday(mode, entity)
+		}
+
+		function setMode(mode, preferredEntity) {
 			tabs.forEach(function (tab) {
 				var on = tab.getAttribute('data-ad-finder-tab') === mode
 				tab.setAttribute('aria-selected', on ? 'true' : 'false')
@@ -113,7 +250,8 @@
 			})
 			root.setAttribute('data-mode', mode)
 			setEntityLabel(root, mode)
-			fillSelect(mode)
+			fillSelect(mode, preferredEntity)
+			refreshToday()
 		}
 
 		tabs.forEach(function (tab) {
@@ -121,18 +259,42 @@
 				setMode(tab.getAttribute('data-ad-finder-tab'))
 			})
 		})
+		select.addEventListener('change', refreshToday)
 
 		if (form) {
 			form.addEventListener('submit', function (ev) {
 				ev.preventDefault()
 				var mode = root.getAttribute('data-mode') || 'groups'
 				var entity = select.value
-				var url = form.getAttribute('action') || '/raspisanie/'
-				window.location.href = url + '?view=' + encodeURIComponent(mode) + '&entity=' + encodeURIComponent(entity)
+				writeStoredFinder(mode, entity)
+				window.location.href = weekLinkHref(mode, entity)
 			})
 		}
 
-		setMode(root.getAttribute('data-mode') || 'groups')
+		var stored = readStoredFinder()
+		var initialMode = (stored && stored.mode) || root.getAttribute('data-mode') || 'groups'
+		var initialEntity = stored && stored.entity ? stored.entity : ''
+
+		function boot() {
+			setMode(initialMode, initialEntity)
+		}
+
+		if (scheduleUrl) {
+			fetch(scheduleUrl, { credentials: 'same-origin' })
+				.then(function (res) {
+					return res.json()
+				})
+				.then(function (payload) {
+					cachedWeeks = payload.weeks || []
+					cachedPeriods = payload.periods || []
+					boot()
+				})
+				.catch(function () {
+					boot()
+				})
+		} else {
+			boot()
+		}
 	}
 
 	function initScheduleDemo() {
@@ -141,11 +303,18 @@
 		if (!root || !dataNode) {
 			return
 		}
+		if (root.getAttribute('data-ads-bound') === '1') {
+			return
+		}
 
 		var data
 		try {
 			data = JSON.parse(dataNode.textContent)
 		} catch (e) {
+			return
+		}
+		// Plugin shortcode owns live published data.
+		if (data.source === 'academy-dan-schedule') {
 			return
 		}
 
@@ -195,16 +364,15 @@
 		}
 
 		function filterLessons(lessons) {
-			return (lessons || []).filter(function (lesson) {
-				if (state.entity === 'demo-empty') {
-					return false
-				}
-				return !lesson.entities || lesson.entities.indexOf(state.entity) !== -1
-			})
+			if (state.entity === 'demo-empty') {
+				return []
+			}
+			return filterLessonsByView(lessons, state.view, state.entity)
 		}
 
 		function lessonHtml(lesson) {
 			var p = periods[lesson.pair] || { start: '—', end: '—' }
+			var lines = lessonLinesForView(lesson, state.view)
 			var cls = 'ad-lesson-card'
 			if (lesson.status === 'replace_teacher' || lesson.status === 'replace_room') {
 				cls += ' is-replace'
@@ -221,8 +389,8 @@
 					'</div>' +
 					'<div class="ad-status-line">' + statusChip(lesson) + '</div>' +
 					'<h3 class="ad-lesson-card__title">' + escapeHtml(lesson.title) + '</h3>' +
-					'<p class="ad-lesson-card__teacher">' + escapeHtml(lesson.teacher) + '</p>' +
-					'<span class="ad-lesson-card__room">каб. ' + escapeHtml(lesson.room) + '</span>' +
+					'<p class="ad-lesson-card__teacher">' + escapeHtml(lines.line1) + '</p>' +
+					'<span class="ad-lesson-card__room">' + escapeHtml(lines.line2) + '</span>' +
 				'</article>'
 			)
 		}
@@ -342,13 +510,13 @@
 					}
 					html += '<td class="' + tdClass.join(' ') + '">'
 					if (!lesson) {
-						html += '<span class="ad-cell-empty">—</span>'
+						html += '<span class="ad-cell-empty"></span>'
 					} else {
 						html +=
 							'<div class="ad-cell-lesson">' +
 								'<div class="ad-cell-lesson__title">' + escapeHtml(lesson.title) + '</div>' +
-								'<div class="ad-cell-lesson__teacher">' + escapeHtml(lesson.teacher) + '</div>' +
-								'<span class="ad-cell-lesson__room">каб. ' + escapeHtml(lesson.room) + '</span>' +
+								'<div class="ad-cell-lesson__teacher">' + escapeHtml(lessonLinesForView(lesson, state.view).line1) + '</div>' +
+								'<span class="ad-cell-lesson__room">' + escapeHtml(lessonLinesForView(lesson, state.view).line2) + '</span>' +
 								statusChip(lesson) +
 							'</div>'
 					}

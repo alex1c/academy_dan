@@ -2,6 +2,14 @@
  * Portal chrome: header, home sections, footer, content shells.
  */
 
+/*
+ * Reserve scrollbar space so auto-margins stay visually equal on wide screens.
+ * Without this, a vertical scrollbar makes the column look shifted right.
+ */
+html {
+	scrollbar-gutter: stable;
+}
+
 body.academy-dan-portal {
 	font-family: var(--ad-font-sans);
 	font-size: var(--ad-fs-body);
@@ -9,14 +17,64 @@ body.academy-dan-portal {
 	color: var(--ad-text);
 	background: var(--ad-light);
 	margin: 0;
+	width: 100%;
 }
 
-/* Kadence content box must not shift the portal shell to one side. */
+/*
+ * Centering: Kadence parent + WP admin bar must not push the portal column.
+ * Use symmetric side gutters on .ad-shell at every viewport; never rely on a
+ * single automated width check.
+ */
+body.academy-dan-portal,
+body.academy-dan-portal.admin-bar {
+	overflow-x: clip;
+}
+
 body.academy-dan-portal #ad-main,
+body.academy-dan-portal .ad-shell,
+body.academy-dan-portal .site,
+body.academy-dan-portal .content-area,
+body.academy-dan-portal .entry-content,
+body.academy-dan-portal .wp-site-blocks {
+	margin-left: auto !important;
+	margin-right: auto !important;
+	float: none !important;
+	max-width: none;
+}
+
+body.academy-dan-portal .site-container,
+body.academy-dan-portal .content-container,
+body.academy-dan-portal .site-main,
+body.academy-dan-portal #inner-wrap,
+body.academy-dan-portal #wrapper {
+	width: 100% !important;
+	max-width: none !important;
+	margin-left: 0 !important;
+	margin-right: 0 !important;
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+	float: none !important;
+}
+
 body.academy-dan-portal .ad-shell {
-	margin-left: auto;
-	margin-right: auto;
-	float: none;
+	box-sizing: border-box;
+	width: min(100% - 2rem, var(--ad-content));
+	margin-left: auto !important;
+	margin-right: auto !important;
+	padding-left: 0;
+	padding-right: 0;
+}
+
+@media (min-width: 768px) {
+	body.academy-dan-portal .ad-shell {
+		width: min(100% - 3rem, var(--ad-content));
+	}
+}
+
+@media (min-width: 1366px) {
+	body.academy-dan-portal .ad-shell {
+		width: min(100% - 4rem, var(--ad-content));
+	}
 }
 
 /* Override Kadence heading colours inside the portal chrome. */
@@ -43,13 +101,13 @@ body.academy-dan-portal .ad-hero .ad-hero__title {
 }
 
 .ad-shell {
-	width: min(100% - 1.5rem, var(--ad-content));
+	width: min(100% - 2rem, var(--ad-content));
 	margin-inline: auto;
 }
 
 @media (min-width: 768px) {
 	.ad-shell {
-		width: min(100% - 2.5rem, var(--ad-content));
+		width: min(100% - 3rem, var(--ad-content));
 	}
 }
 
@@ -292,6 +350,57 @@ body.academy-dan-portal .ad-hero .ad-hero__title {
 	border: 1px solid var(--ad-border);
 	border-radius: var(--ad-radius-lg);
 	box-shadow: var(--ad-shadow-soft);
+}
+
+.ad-today {
+	display: grid;
+	gap: var(--ad-space-3);
+	padding-top: var(--ad-space-3);
+	border-top: 1px solid var(--ad-border);
+}
+
+.ad-today__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ad-space-2);
+}
+
+.ad-today__head h3 {
+	margin: 0;
+	font-size: 1.05rem;
+	color: var(--ad-navy);
+}
+
+.ad-today-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: var(--ad-space-2);
+}
+
+.ad-today-item {
+	padding: 0.65rem 0.75rem;
+	border: 1px solid var(--ad-border);
+	border-radius: var(--ad-radius-sm);
+	background: var(--ad-light);
+}
+
+.ad-today-item__time {
+	font-size: var(--ad-fs-meta);
+	color: var(--ad-text-muted);
+}
+
+.ad-today-item__title {
+	font-weight: 600;
+	color: var(--ad-navy);
+}
+
+.ad-today-item__meta {
+	font-size: var(--ad-fs-small);
+	color: var(--ad-text-muted);
 }
 
 .ad-finder__row {

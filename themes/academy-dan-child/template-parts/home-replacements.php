@@ -9,7 +9,9 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-$items = class_exists('ADS_Public') ? ADS_Public::replacements_payload() : academy_dan_demo_replacements();
+$items = class_exists('ADS_Public')
+	? ADS_Public::replacements_payload(array('limit' => 5))
+	: array_slice(academy_dan_demo_replacements(), 0, 5);
 $from_plugin = class_exists('ADS_Public');
 ?>
 <section class="ad-section ad-section--muted" aria-labelledby="ad-repl-title">
@@ -17,7 +19,7 @@ $from_plugin = class_exists('ADS_Public');
 		<div class="ad-section__head">
 			<div>
 				<h2 id="ad-repl-title"><?php esc_html_e('Актуальные замены', 'academy-dan-child'); ?></h2>
-				<p><?php esc_html_e('Краткие сведения о изменениях в расписании.', 'academy-dan-child'); ?></p>
+				<p><?php esc_html_e('Только действующие изменения по опубликованному расписанию.', 'academy-dan-child'); ?></p>
 			</div>
 			<a class="ad-btn ad-btn--ghost" href="<?php echo esc_url(home_url('/zameny/')); ?>">
 				<?php esc_html_e('Все замены', 'academy-dan-child'); ?>

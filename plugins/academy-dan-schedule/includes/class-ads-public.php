@@ -67,91 +67,175 @@ class ADS_Public {
 	}
 
 	/**
-	 * Recent replacement operations for weeks that still have a live publication.
+	 * Public «актуальные замены»: one card per lesson slot that currently differs
+	 * from the pre-replacement baseline of that week (published snapshot truth).
 	 *
-	 * Includes archived replacement versions: each successful replacement archives
-	 * the previous publication, so limiting to status=published would hide prior
-	 * operational cards from the homepage after the next replacement.
+	 * Sequential operations on the same slot are merged. Stale intermediate values
+	 * (e.g. D02 then D03) are not shown as separate live cards. Full operation
+	 * history remains in admin change_log / versions. Never exposes private reasons.
 	 *
-	 * Never includes internal reasons from change_log.
-	 *
+	 * @param array<string,mixed> $args Optional: limit (default 5 for home teaser).
 	 * @return array<int,array<string,string>>
 	 */
-	public static function replacements_payload() {
-		global $wpdb;
-		$clog = ADS_DB::table('change_log');
-		$ver = ADS_DB::table('schedule_versions');
-		$weeks = ADS_DB::table('weeks');
-		$rows = $wpdb->get_results(
-			"SELECT c.*, v.published_at, v.week_id, v.status AS version_status
-			FROM {$clog} c
-			INNER JOIN {$ver} v ON v.id = c.version_id
-			INNER JOIN {$weeks} w ON w.id = v.week_id
-			WHERE c.operation_type = 'replacement'
-				AND w.published_version_id IS NOT NULL
-				AND v.status IN ('published', 'archived')
-				AND v.operation_type = 'replacement'
-			ORDER BY c.created_at DESC
-			LIMIT 40"
-		);
-		$out = array();
-		$weekday = array();
-		foreach ((array) $rows as $row) {
-			$after = $row->after_json ? json_decode($row->after_json, true) : array();
-			$before = $row->before_json ? json_decode($row->before_json, true) : array();
-			$snap = ADS_Schedule::get_snapshot((int) $row->version_id);
-			$group_name = '';
-			$pair = '';
-			$detail = '';
-			$date = $row->created_at ? wp_date('d.m.Y', strtotime($row->created_at . ' UTC')) : '';
-			$change = '';
-			$note = is_array($after) ? (string) ($after['note'] ?? '') : '';
+	public static function replacements_payload($args = array()) {
+		$limit = isset($args['limit']) ? max(1, (int) $args['limit']) : 5;
+		$today = wp_date('Y-m-d');
+		$cards = array();
 
-			// day_index 0 (Monday) is valid — do not use empty().
-			// Skip rows that do not identify a real lesson change so a reason-only
-			// log cannot surface as a generic «Замена» card.
-			if ($snap && is_array($after) && array_key_exists('day_index', $after)) {
-				foreach ($snap['lessons'] as $lesson) {
-					if ((int) $lesson['day_index'] === (int) $after['day_index']
-						&& (int) $lesson['period_id'] === (int) ($after['period_id'] ?? 0)
-						&& (int) $lesson['group_id'] === (int) ($after['group_id'] ?? 0)
-					) {
-						$group_name = $lesson['group_name'];
-						$pair = (string) $lesson['pair_no'];
-						$date = wp_date('d.m.Y', strtotime($lesson['date']));
-						if (($after['status'] ?? '') === 'cancelled' || $note === 'replace:cancel') {
-							$detail = $lesson['subject_name'] . ' — отмена занятия';
-							$change = 'Отмена занятия';
-						} elseif ($note === 'replace:room' || (isset($after['room_id']) && (int) $after['room_id'] !== (int) ($before['room_id'] ?? 0))) {
-							$detail = $lesson['subject_name'] . ' — кабинет: ' . $lesson['room_code'];
-							$change = 'Замена кабинета';
-						} elseif ($note === 'replace:subject' || (isset($after['subject_id']) && (int) $after['subject_id'] !== (int) ($before['subject_id'] ?? 0))) {
-							$detail = 'Дисциплина: ' . $lesson['subject_name'];
-							$change = 'Замена дисциплины';
-						} elseif ($note === 'replace:teacher' || (isset($after['teacher_id']) && (int) $after['teacher_id'] !== (int) ($before['teacher_id'] ?? 0))) {
-							$detail = $lesson['subject_name'] . ' — преподаватель: ' . $lesson['teacher_name'];
-							$change = 'Замена преподавателя';
-						}
-						break;
-					}
-				}
-			}
-			if ($change === '' || $group_name === '') {
+		foreach (ADS_Schedule::list_weeks(ADS_Calendar::default_calendar_id()) as $week) {
+			if (!$week->published_version_id) {
 				continue;
 			}
-			$out[] = array(
-				'date' => $date,
-				'group' => $group_name ?: '—',
-				'pair' => $pair ?: '—',
-				'change' => $change,
-				'detail' => $detail,
-				'url' => home_url('/raspisanie/'),
-			);
-			if (count($out) >= 20) {
+			$current = ADS_Schedule::get_snapshot((int) $week->published_version_id);
+			if (!$current || empty($current['lessons'])) {
+				continue;
+			}
+			$baseline = self::baseline_snapshot_before_replacements($week);
+			$base_map = array();
+			if ($baseline && !empty($baseline['lessons'])) {
+				foreach ($baseline['lessons'] as $lesson) {
+					$key = self::lesson_slot_key($lesson);
+					$base_map[$key] = $lesson;
+				}
+			}
+			foreach ($current['lessons'] as $lesson) {
+				$key = self::lesson_slot_key($lesson);
+				$base = $base_map[$key] ?? null;
+				$card = self::current_replacement_card($lesson, $base);
+				if (!$card) {
+					continue;
+				}
+				$cards[] = $card;
+			}
+		}
+
+		usort(
+			$cards,
+			function ($a, $b) use ($today) {
+				$a_past = $a['date_iso'] < $today ? 1 : 0;
+				$b_past = $b['date_iso'] < $today ? 1 : 0;
+				if ($a_past !== $b_past) {
+					return $a_past - $b_past;
+				}
+				$cmp = strcmp($a['date_iso'], $b['date_iso']);
+				if ($cmp !== 0) {
+					return $cmp;
+				}
+				return ((int) $a['pair']) - ((int) $b['pair']);
+			}
+		);
+
+		$out = array();
+		foreach ($cards as $card) {
+			unset($card['date_iso']);
+			$out[] = $card;
+			if (count($out) >= $limit) {
 				break;
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Originally published plan for the week (earliest snapshot).
+	 *
+	 * Current live cards are diffs against this plan, so sequential ops on one
+	 * slot collapse to the values in the current published snapshot. A later
+	 * full republish that keeps those values still shows them as replacements
+	 * until the slot matches the original plan again (e.g. after undo).
+	 *
+	 * @param object $week Week row.
+	 * @return array<string,mixed>|null
+	 */
+	private static function baseline_snapshot_before_replacements($week) {
+		global $wpdb;
+		$id = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT id FROM ' . ADS_DB::table('schedule_versions') . '
+				WHERE week_id = %d
+					AND status IN (\'published\', \'archived\')
+					AND snapshot_json IS NOT NULL
+					AND snapshot_json != \'\'
+				ORDER BY id ASC
+				LIMIT 1',
+				(int) $week->id
+			)
+		);
+		if (!$id) {
+			return null;
+		}
+		return ADS_Schedule::get_snapshot($id);
+	}
+
+	/**
+	 * @param array<string,mixed> $lesson Snapshot lesson.
+	 */
+	private static function lesson_slot_key(array $lesson) {
+		return (int) ($lesson['day_index'] ?? -1) . ':' . (int) ($lesson['period_id'] ?? 0) . ':' . (int) ($lesson['group_id'] ?? 0);
+	}
+
+	/**
+	 * Build one public card from current vs baseline lesson, or null if unchanged.
+	 *
+	 * @param array<string,mixed>      $lesson Current.
+	 * @param array<string,mixed>|null $base Baseline.
+	 * @return array<string,string>|null
+	 */
+	private static function current_replacement_card(array $lesson, $base) {
+		$date = (string) ($lesson['date'] ?? '');
+		$group = (string) ($lesson['group_name'] ?? '—');
+		$pair = (string) ($lesson['pair_no'] ?? '—');
+		$subject = (string) ($lesson['subject_name'] ?? 'Занятие');
+		$url = home_url('/raspisanie/');
+
+		$cur_status = (string) ($lesson['status'] ?? 'planned');
+		$base_status = is_array($base) ? (string) ($base['status'] ?? 'planned') : 'planned';
+		$teacher_changed = !is_array($base) || (int) ($base['teacher_id'] ?? 0) !== (int) ($lesson['teacher_id'] ?? 0);
+		$room_changed = !is_array($base) || (int) ($base['room_id'] ?? 0) !== (int) ($lesson['room_id'] ?? 0);
+		$subject_changed = !is_array($base) || (int) ($base['subject_id'] ?? 0) !== (int) ($lesson['subject_id'] ?? 0);
+		$status_changed = $cur_status !== $base_status;
+
+		if (!$teacher_changed && !$room_changed && !$subject_changed && !$status_changed) {
+			return null;
+		}
+
+		$parts = array();
+		$labels = array();
+		if ($cur_status === 'cancelled' && $base_status !== 'cancelled') {
+			$parts[] = 'отмена занятия';
+			$labels[] = 'Отмена занятия';
+		} else {
+			if ($cur_status !== 'cancelled' && $base_status === 'cancelled') {
+				// Restored after cancel — treat like a live assignment change.
+				$parts[] = 'занятие восстановлено';
+			}
+			if ($subject_changed) {
+				$parts[] = 'дисциплина: ' . $subject;
+				$labels[] = 'Замена дисциплины';
+			}
+			if ($teacher_changed) {
+				$parts[] = 'преподаватель: ' . (string) ($lesson['teacher_name'] ?? '—');
+				$labels[] = 'Замена преподавателя';
+			}
+			if ($room_changed) {
+				$parts[] = 'кабинет: ' . (string) ($lesson['room_code'] ?? '—');
+				$labels[] = 'Замена кабинета';
+			}
+		}
+		if (!$parts) {
+			return null;
+		}
+		$change = count($labels) > 1 ? 'Замена' : ($labels[0] ?? 'Замена');
+		$detail = $subject . ' — ' . implode('; ', $parts);
+		return array(
+			'date' => $date ? wp_date('d.m.Y', strtotime($date)) : '',
+			'date_iso' => $date,
+			'group' => $group,
+			'pair' => $pair,
+			'change' => $change,
+			'detail' => $detail,
+			'url' => $url,
+		);
 	}
 
 	/**
@@ -208,30 +292,13 @@ class ADS_Public {
 			$tz = wp_timezone();
 			$end_dt = date_create($week->week_start, $tz);
 			$end_dt->modify('+' . max(0, $days_count - 1) . ' days');
-			$change_marks = array();
-			global $wpdb;
-			$change_rows = $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT before_json, after_json FROM ' . ADS_DB::table('change_log') . ' WHERE version_id = %d AND operation_type = %s',
-					(int) $ver->id,
-					'replacement'
-				)
-			);
-			foreach ((array) $change_rows as $change_row) {
-				$after_change = $change_row->after_json ? json_decode($change_row->after_json, true) : null;
-				$before_change = $change_row->before_json ? json_decode($change_row->before_json, true) : array();
-				if (!is_array($after_change) || !array_key_exists('day_index', $after_change)) {
-					continue;
-				}
-				$key = (int) $after_change['day_index'] . ':' . (int) ($after_change['period_id'] ?? 0) . ':' . (int) ($after_change['group_id'] ?? 0);
-				if (($after_change['status'] ?? '') === 'cancelled' || (($after_change['note'] ?? '') === 'replace:cancel')) {
-					$change_marks[$key] = 'cancel';
-				} elseif ((int) ($after_change['room_id'] ?? 0) !== (int) ($before_change['room_id'] ?? 0)) {
-					$change_marks[$key] = 'room';
-				} elseif ((int) ($after_change['subject_id'] ?? 0) !== (int) ($before_change['subject_id'] ?? 0)) {
-					$change_marks[$key] = 'subject';
-				} else {
-					$change_marks[$key] = 'teacher';
+			// Status chips reflect current snapshot vs pre-replacement baseline,
+			// not a single change_log row (sequential ops on one slot must merge).
+			$baseline = self::baseline_snapshot_before_replacements($week);
+			$base_map = array();
+			if ($baseline && !empty($baseline['lessons'])) {
+				foreach ($baseline['lessons'] as $base_lesson) {
+					$base_map[self::lesson_slot_key($base_lesson)] = $base_lesson;
 				}
 			}
 			$day_names = array('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс');
@@ -246,45 +313,19 @@ class ADS_Public {
 					if ((int) $lesson['day_index'] !== $i) {
 						continue;
 					}
-					$status = 'normal';
-					$status_label = '';
-					$mark_key = (int) $lesson['day_index'] . ':' . (int) $lesson['period_id'] . ':' . (int) $lesson['group_id'];
-					$mark = $change_marks[$mark_key] ?? '';
-					$note = (string) ($lesson['note'] ?? '');
-					if ($mark === 'room' && !str_starts_with($note, 'replace:')) {
-						$note = 'replace:room';
-					} elseif ($mark === 'subject' && !str_starts_with($note, 'replace:')) {
-						$note = 'replace:subject';
-					} elseif ($mark === 'teacher' && !str_starts_with($note, 'replace:')) {
-						$note = 'replace:teacher';
-					} elseif ($mark === 'cancel') {
-						$note = 'replace:cancel';
-					}
-					if (($lesson['status'] ?? '') === 'cancelled' || $note === 'replace:cancel') {
-						$status = 'cancel';
-						$status_label = 'Отмена занятия';
-					} elseif ($note === 'replace:room') {
-						$status = 'replace_room';
-						$status_label = 'Замена кабинета';
-					} elseif ($note === 'replace:subject') {
-						$status = 'replace_teacher';
-						$status_label = 'Замена дисциплины';
-					} elseif ($note === 'replace:teacher' || str_starts_with($note, 'replace:')) {
-						$status = 'replace_teacher';
-						$status_label = 'Замена преподавателя';
-					}
+					$base = $base_map[self::lesson_slot_key($lesson)] ?? null;
+					$status_meta = self::lesson_public_status($lesson, $base);
 					$lessons[] = array(
 						'pair' => (int) $lesson['pair_no'],
 						'title' => $lesson['subject_name'],
+						'group' => $lesson['group_name'],
 						'teacher' => $lesson['teacher_name'],
 						'room' => $lesson['room_code'],
-						'status' => $status,
-						'status_label' => $status_label,
-						'entities' => array(
-							(string) $lesson['group_id'],
-							(string) $lesson['teacher_id'],
-							(string) $lesson['room_id'],
-						),
+						'group_id' => (string) $lesson['group_id'],
+						'teacher_id' => (string) $lesson['teacher_id'],
+						'room_id' => (string) $lesson['room_id'],
+						'status' => $status_meta['status'],
+						'status_label' => $status_meta['status_label'],
 					);
 				}
 				$days[] = array(
@@ -347,13 +388,75 @@ class ADS_Public {
 	}
 
 	/**
+	 * Public cell status from current lesson vs baseline (before replacement chain).
+	 *
+	 * @param array<string,mixed>      $lesson Current snapshot lesson.
+	 * @param array<string,mixed>|null $base Baseline lesson.
+	 * @return array{status:string,status_label:string}
+	 */
+	private static function lesson_public_status(array $lesson, $base) {
+		$cur_status = (string) ($lesson['status'] ?? 'planned');
+		if ($cur_status === 'cancelled') {
+			return array('status' => 'cancel', 'status_label' => 'Отмена занятия');
+		}
+		if (!is_array($base)) {
+			return array('status' => 'normal', 'status_label' => '');
+		}
+		$teacher_changed = (int) ($base['teacher_id'] ?? 0) !== (int) ($lesson['teacher_id'] ?? 0);
+		$room_changed = (int) ($base['room_id'] ?? 0) !== (int) ($lesson['room_id'] ?? 0);
+		$subject_changed = (int) ($base['subject_id'] ?? 0) !== (int) ($lesson['subject_id'] ?? 0);
+		$restored = (string) ($base['status'] ?? '') === 'cancelled';
+		$changes = (int) $teacher_changed + (int) $room_changed + (int) $subject_changed;
+		if (!$changes && !$restored) {
+			return array('status' => 'normal', 'status_label' => '');
+		}
+		if ($changes > 1 || ($restored && $changes >= 1)) {
+			return array('status' => 'replace_teacher', 'status_label' => 'Замена');
+		}
+		if ($room_changed) {
+			return array('status' => 'replace_room', 'status_label' => 'Замена кабинета');
+		}
+		if ($subject_changed) {
+			return array('status' => 'replace_teacher', 'status_label' => 'Замена дисциплины');
+		}
+		if ($teacher_changed || $restored) {
+			return array('status' => 'replace_teacher', 'status_label' => 'Замена преподавателя');
+		}
+		return array('status' => 'normal', 'status_label' => '');
+	}
+
+	/**
 	 * Mark lessons that differ from previous archived version as replacements.
 	 *
 	 * @param array<int,array<string,mixed>> $weeks_out Weeks DTO by ref.
 	 */
 	private static function annotate_replacement_statuses(array &$weeks_out) {
-		// Effective published snapshot already contains post-replacement state.
-		// Visual chips for cancelled are set; other chips rely on change_log home block.
+		// Status chips are assigned while building days from baseline diff.
+	}
+
+	/**
+	 * Filter lessons for a public view by stable entity id (server-side helper / tests).
+	 *
+	 * @param array<int,array<string,mixed>> $lessons Lessons.
+	 * @param string                         $view groups|teachers|rooms.
+	 * @param string                         $entity_id Entity id as string.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function filter_lessons_for_entity(array $lessons, $view, $entity_id) {
+		$id = (string) $entity_id;
+		$field = 'group_id';
+		if ($view === 'teachers') {
+			$field = 'teacher_id';
+		} elseif ($view === 'rooms') {
+			$field = 'room_id';
+		}
+		$out = array();
+		foreach ($lessons as $lesson) {
+			if ((string) ($lesson[$field] ?? '') === $id) {
+				$out[] = $lesson;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -388,7 +491,8 @@ class ADS_Public {
 	 * @param array<string,string> $atts Atts.
 	 */
 	public static function shortcode_replacements($atts = array()) {
-		$items = self::replacements_payload();
+		$atts = shortcode_atts(array('limit' => '20'), $atts, 'academy_dan_replacements');
+		$items = self::replacements_payload(array('limit' => (int) $atts['limit']));
 		ob_start();
 		if (!$items) {
 			echo '<div class="ad-alert ad-alert--empty" role="status">На данный момент опубликованных замен нет</div>';

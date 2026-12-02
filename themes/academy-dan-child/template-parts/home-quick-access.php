@@ -1,6 +1,6 @@
 <?php
 /**
- * Functional schedule finder (demo entities only).
+ * Schedule finder + compact «today» block from the published plugin DTO.
  *
  * @package AcademyDanChild
  */
@@ -15,6 +15,9 @@ $entities = function_exists('ads_public_directories')
 $finder_hint = class_exists('ADS_Public')
 	? __('Откроется расписание выбранной группы, преподавателя или кабинета.', 'academy-dan-child')
 	: __('Демонстрационный список. Подключите расписание, чтобы видеть опубликованные данные.', 'academy-dan-child');
+$schedule_api = class_exists('ADS_Public')
+	? esc_url_raw(rest_url('academy-dan/v1/public/schedule'))
+	: '';
 ?>
 <section class="ad-section ad-section--finder" aria-labelledby="ad-quick-title">
 	<div class="ad-shell">
@@ -30,6 +33,9 @@ $finder_hint = class_exists('ADS_Public')
 			data-ad-finder
 			data-mode="groups"
 			data-entities="<?php echo esc_attr(wp_json_encode($entities, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); ?>"
+			<?php if ($schedule_api) : ?>
+				data-schedule-api="<?php echo esc_url($schedule_api); ?>"
+			<?php endif; ?>
 		>
 			<div class="ad-seg" role="tablist" aria-label="<?php esc_attr_e('Тип расписания', 'academy-dan-child'); ?>">
 				<button type="button" class="is-active" role="tab" data-ad-finder-tab="groups" aria-selected="true">
@@ -59,11 +65,23 @@ $finder_hint = class_exists('ADS_Public')
 						<select class="ad-select" name="entity" data-ad-finder-select required></select>
 					</label>
 					<button type="submit" class="ad-btn ad-btn--primary ad-btn--block">
-						<?php esc_html_e('К расписанию', 'academy-dan-child'); ?>
+						<?php esc_html_e('Расписание на неделю', 'academy-dan-child'); ?>
 					</button>
 				</div>
 				<p class="ad-finder__hint"><?php echo esc_html($finder_hint); ?></p>
 			</form>
+
+			<div class="ad-today" aria-labelledby="ad-today-title">
+				<div class="ad-today__head">
+					<h3 id="ad-today-title"><?php esc_html_e('Расписание на сегодня', 'academy-dan-child'); ?></h3>
+					<a class="ad-btn ad-btn--ghost" data-ad-week-link href="<?php echo esc_url(home_url('/raspisanie/')); ?>">
+						<?php esc_html_e('Расписание на неделю', 'academy-dan-child'); ?>
+					</a>
+				</div>
+				<div data-ad-today-schedule>
+					<div class="ad-alert ad-alert--empty" role="status"><?php esc_html_e('Выберите группу, преподавателя или кабинет.', 'academy-dan-child'); ?></div>
+				</div>
+			</div>
 		</div>
 	</div>
 </section>

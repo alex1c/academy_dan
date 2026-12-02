@@ -262,7 +262,14 @@ class ADS_REST {
 	 * @param WP_REST_Request $req Request.
 	 */
 	public static function public_replacements($req) {
-		return self::respond(ADS_Public::replacements_payload());
+		$limit = (int) $req->get_param('limit');
+		$args = array();
+		if ($limit > 0) {
+			$args['limit'] = min(50, $limit);
+		} else {
+			$args['limit'] = 20;
+		}
+		return self::respond(ADS_Public::replacements_payload($args));
 	}
 
 	/**
