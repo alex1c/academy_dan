@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Academy Dan Schedule
  * Description: Учебное расписание: справочники, редактор, конфликты, публикация, замены и публичный просмотр.
- * Version: 0.2.2
+ * Version: 0.2.3
  * Author: Academy Dan
  * Text Domain: academy-dan-schedule
  * Requires at least: 6.4
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('ADS_VERSION', '0.2.2');
+define('ADS_VERSION', '0.2.3');
 define('ADS_DB_VERSION', '2');
 define('ADS_PLUGIN_FILE', __FILE__);
 define('ADS_PLUGIN_DIR', plugin_dir_path(__FILE__));
@@ -32,6 +32,7 @@ require_once ADS_PLUGIN_DIR . 'includes/class-ads-schedule.php';
 require_once ADS_PLUGIN_DIR . 'includes/class-ads-public.php';
 require_once ADS_PLUGIN_DIR . 'includes/class-ads-rest.php';
 require_once ADS_PLUGIN_DIR . 'includes/class-ads-admin.php';
+require_once ADS_PLUGIN_DIR . 'includes/class-ads-help.php';
 require_once ADS_PLUGIN_DIR . 'includes/class-ads-seed.php';
 
 /**
@@ -50,6 +51,7 @@ function ads_boot() {
 	ADS_DB::maybe_upgrade();
 	ADS_Caps::ensure_roles();
 	ADS_Admin::init();
+	ADS_Help::init();
 	ADS_REST::init();
 	ADS_Public::init();
 	ADS_Seed::init();

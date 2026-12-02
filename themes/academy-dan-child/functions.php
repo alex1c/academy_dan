@@ -176,6 +176,7 @@ function academy_dan_fallback_primary_menu() {
 		home_url('/novosti/') => __('Новости', 'academy-dan-child'),
 		home_url('/obyavleniya/') => __('Объявления', 'academy-dan-child'),
 		home_url('/kontakty/') => __('Контакты', 'academy-dan-child'),
+		home_url('/pomoshch/') => __('Помощь', 'academy-dan-child'),
 	);
 	echo '<ul>';
 	foreach ($items as $url => $label) {

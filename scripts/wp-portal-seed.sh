@@ -55,6 +55,7 @@ ZAM_ID="$(create_or_update_page zameny "Замены" "<p>Здесь публи�
 NEWS_ID="$(create_or_update_page novosti "Новости" "<p>Лента новостей портала.</p>" "page-templates/portal-content.php")"
 ANN_ID="$(create_or_update_page obyavleniya "Объявления" "<p>Важные объявления для студентов и преподавателей.</p>" "page-templates/portal-content.php")"
 CON_ID="$(create_or_update_page kontakty "Контакты" "<p>Телефон приёмной: +7 (812) 620-87-08</p><p>E-mail: info.spbmta@obr.gov.spb.ru</p><p><a href=\"https://spbmta.com/\">Официальный сайт академии</a></p>" "page-templates/portal-content.php")"
+HELP_ID="$(create_or_update_page pomoshch "Помощь" "<p>Краткая инструкция по просмотру расписания.</p>[academy_dan_help]" "page-templates/portal-content.php")"
 
 wp option update page_on_front "${HOME_ID}" >/dev/null
 wp option update page_for_posts "${NEWS_ID}" >/dev/null
@@ -106,6 +107,7 @@ wp menu item add-post "${MENU_ID}" "${ZAM_ID}" --title="Замены" >/dev/null
 wp menu item add-post "${MENU_ID}" "${NEWS_ID}" --title="Новости" >/dev/null
 wp menu item add-post "${MENU_ID}" "${ANN_ID}" --title="Объявления" >/dev/null
 wp menu item add-post "${MENU_ID}" "${CON_ID}" --title="Контакты" >/dev/null
+wp menu item add-post "${MENU_ID}" "${HELP_ID}" --title="Помощь" >/dev/null
 wp menu location assign "${MENU_ID}" academy_primary >/dev/null || true
 wp menu location assign "${MENU_ID}" academy_footer >/dev/null || true
 

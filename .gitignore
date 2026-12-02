@@ -109,3 +109,7 @@ tmp_*.py
 .tmp-backups/
 .tmp-compose*
 .e2e-artifacts/
+docs/manuals/node_modules/
+docs/manuals/package-lock.json
+docs/manuals/package.json
+docs/manuals/images/_pdf_review/
