@@ -1,6 +1,6 @@
 <?php
 /**
- * Schedule finder + compact «today» block from the published plugin DTO.
+ * Schedule finder + compact «today» block — SSR first, JS enhances.
  *
  * @package AcademyDanChild
  */
@@ -18,6 +18,27 @@ $finder_hint = class_exists('ADS_Public')
 $schedule_api = class_exists('ADS_Public')
 	? esc_url_raw(rest_url('academy-dan/v1/public/schedule'))
 	: '';
+
+$initial_view = 'groups';
+$initial_entity = '';
+if (!empty($entities[$initial_view][0]['id'])) {
+	$initial_entity = (string) $entities[$initial_view][0]['id'];
+}
+
+$today_html = '<div class="ad-alert ad-alert--empty" role="status">' .
+	esc_html__('Выберите группу, преподавателя или кабинет.', 'academy-dan-child') .
+	'</div>';
+if (class_exists('ADS_Public') && $initial_entity !== '') {
+	$payload = ADS_Public::schedule_payload(
+		array(
+			'view' => $initial_view,
+			'entity' => $initial_entity,
+		)
+	);
+	$today_html = ADS_Public::render_today_html($payload, $initial_view, $initial_entity);
+}
+
+$group_options = isset($entities['groups']) && is_array($entities['groups']) ? $entities['groups'] : array();
 ?>
 <section class="ad-section ad-section--finder" aria-labelledby="ad-quick-title">
 	<div class="ad-shell">
@@ -31,7 +52,8 @@ $schedule_api = class_exists('ADS_Public')
 		<div
 			class="ad-finder"
 			data-ad-finder
-			data-mode="groups"
+			data-ad-finder-ssr="1"
+			data-mode="<?php echo esc_attr($initial_view); ?>"
 			data-entities="<?php echo esc_attr(wp_json_encode($entities, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); ?>"
 			<?php if ($schedule_api) : ?>
 				data-schedule-api="<?php echo esc_url($schedule_api); ?>"
@@ -59,10 +81,18 @@ $schedule_api = class_exists('ADS_Public')
 			</div>
 
 			<form action="<?php echo esc_url(home_url('/raspisanie/')); ?>" method="get">
+				<input type="hidden" name="view" value="<?php echo esc_attr($initial_view); ?>" data-ad-finder-view>
 				<div class="ad-finder__row ad-finder__row--controls">
 					<label>
 						<span class="ad-finder__label" data-ad-entity-label><?php esc_html_e('Учебная группа', 'academy-dan-child'); ?></span>
-						<select class="ad-select" name="entity" data-ad-finder-select required></select>
+						<select class="ad-select" name="entity" data-ad-finder-select required>
+							<?php foreach ($group_options as $item) : ?>
+								<option
+									value="<?php echo esc_attr((string) ($item['id'] ?? '')); ?>"
+									<?php selected((string) ($item['id'] ?? ''), $initial_entity); ?>
+								><?php echo esc_html((string) ($item['label'] ?? '')); ?></option>
+							<?php endforeach; ?>
+						</select>
 					</label>
 					<button type="submit" class="ad-btn ad-btn--primary ad-btn--block">
 						<?php esc_html_e('Расписание на неделю', 'academy-dan-child'); ?>
@@ -74,12 +104,19 @@ $schedule_api = class_exists('ADS_Public')
 			<div class="ad-today" aria-labelledby="ad-today-title">
 				<div class="ad-today__head">
 					<h3 id="ad-today-title"><?php esc_html_e('Расписание на сегодня', 'academy-dan-child'); ?></h3>
-					<a class="ad-btn ad-btn--ghost" data-ad-week-link href="<?php echo esc_url(home_url('/raspisanie/')); ?>">
+					<a
+						class="ad-btn ad-btn--ghost"
+						data-ad-week-link
+						href="<?php echo esc_url(home_url('/raspisanie/?view=' . rawurlencode($initial_view) . '&entity=' . rawurlencode($initial_entity))); ?>"
+					>
 						<?php esc_html_e('Расписание на неделю', 'academy-dan-child'); ?>
 					</a>
 				</div>
-				<div data-ad-today-schedule>
-					<div class="ad-alert ad-alert--empty" role="status"><?php esc_html_e('Выберите группу, преподавателя или кабинет.', 'academy-dan-child'); ?></div>
+				<div data-ad-today-schedule data-ad-today-ssr="1">
+					<?php
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ADS_Public::render_today_html escapes.
+					echo $today_html;
+					?>
 				</div>
 			</div>
 		</div>

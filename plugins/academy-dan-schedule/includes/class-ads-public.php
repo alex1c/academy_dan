@@ -380,10 +380,28 @@ class ADS_Public {
 			}
 		}
 
+		// Resolve active week + day for SSR consumers / shortcode.
+		$active_week = null;
+		foreach ($weeks_out as $w) {
+			if (($w['id'] ?? '') === $week_id) {
+				$active_week = $w;
+				break;
+			}
+		}
+		if (!$active_week && !empty($weeks_out[0])) {
+			$active_week = $weeks_out[0];
+			$week_id = (string) ($active_week['id'] ?? $week_id);
+		}
+		$day_arg = array_key_exists('day', $args) ? $args['day'] : null;
+		$day_index = $active_week
+			? self::resolve_day_index($active_week, $day_arg)
+			: 0;
+
 		return array(
 			'view' => $view,
 			'entity' => $entity,
 			'week' => $week_id,
+			'day' => $day_index,
 			'entities' => $dirs,
 			'periods' => $periods_out,
 			'weeks' => $weeks_out,
@@ -465,7 +483,402 @@ class ADS_Public {
 	}
 
 	/**
-	 * Shortcode output.
+	 * Build public schedule page URL for SSR navigation (GET params).
+	 *
+	 * @param array<string,string|int> $args view|entity|week|day (day → ads_day in URL;
+	 *                                       plain `day` is a reserved WP query var and 404s).
+	 * @param string                   $base Absolute page URL without query.
+	 * @return string
+	 */
+	public static function schedule_url(array $args, $base = '') {
+		if ($base === '') {
+			$base = get_permalink();
+			if (!$base) {
+				$base = home_url('/raspisanie/');
+			}
+		}
+		$query = array();
+		$view = isset($args['view']) ? sanitize_key((string) $args['view']) : 'groups';
+		if (!in_array($view, array('groups', 'teachers', 'rooms'), true)) {
+			$view = 'groups';
+		}
+		$query['view'] = $view;
+		if (isset($args['entity']) && (string) $args['entity'] !== '') {
+			$query['entity'] = (string) $args['entity'];
+		}
+		if (isset($args['week']) && (string) $args['week'] !== '') {
+			$query['week'] = (string) $args['week'];
+		}
+		if (isset($args['day']) && $args['day'] !== '' && $args['day'] !== null) {
+			// Never use WP-reserved `day` — it breaks page routes (404).
+			$query['ads_day'] = (string) (int) $args['day'];
+		}
+		return add_query_arg($query, $base);
+	}
+
+	/**
+	 * Pick day index for a week (explicit GET, else today, else 0).
+	 *
+	 * @param array<string,mixed> $week Week DTO.
+	 * @param int|null            $requested Requested day index or null.
+	 * @return int
+	 */
+	public static function resolve_day_index(array $week, $requested = null) {
+		$days = isset($week['days']) && is_array($week['days']) ? $week['days'] : array();
+		$max = count($days);
+		if ($max < 1) {
+			return 0;
+		}
+		if ($requested !== null && $requested !== '') {
+			$idx = (int) $requested;
+			if ($idx >= 0 && $idx < $max) {
+				return $idx;
+			}
+		}
+		$today = isset($week['today']) ? (string) $week['today'] : '';
+		foreach ($days as $i => $day) {
+			if (!empty($day['date']) && (string) $day['date'] === $today) {
+				return (int) $i;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Format ISO date as dd.mm for public UI.
+	 *
+	 * @param string $iso Y-m-d.
+	 * @return string
+	 */
+	public static function format_ru_date($iso) {
+		$parts = explode('-', (string) $iso);
+		if (count($parts) < 3) {
+			return (string) $iso;
+		}
+		return $parts[2] . '.' . $parts[1];
+	}
+
+	/**
+	 * Secondary lines on a lesson card by view.
+	 *
+	 * @param array<string,mixed> $lesson Lesson.
+	 * @param string              $view groups|teachers|rooms.
+	 * @return array{line1:string,line2:string}
+	 */
+	public static function lesson_lines(array $lesson, $view) {
+		if ($view === 'teachers') {
+			return array(
+				'line1' => (string) ($lesson['group'] ?? '—'),
+				'line2' => 'каб. ' . (string) ($lesson['room'] ?? '—'),
+			);
+		}
+		if ($view === 'rooms') {
+			return array(
+				'line1' => (string) ($lesson['group'] ?? '—'),
+				'line2' => (string) ($lesson['teacher'] ?? '—'),
+			);
+		}
+		return array(
+			'line1' => (string) ($lesson['teacher'] ?? '—'),
+			'line2' => 'каб. ' . (string) ($lesson['room'] ?? '—'),
+		);
+	}
+
+	/**
+	 * Status chip HTML (escaped).
+	 *
+	 * @param array<string,mixed> $lesson Lesson.
+	 * @return string
+	 */
+	public static function render_status_chip(array $lesson) {
+		$status = (string) ($lesson['status'] ?? 'normal');
+		if ($status === '' || $status === 'normal') {
+			return '';
+		}
+		$label = (string) ($lesson['status_label'] ?? 'Изменение');
+		$cls = 'ad-chip ad-chip--replace';
+		if ($status === 'cancel') {
+			$cls = 'ad-chip ad-chip--cancel';
+		} elseif ($status === 'practice') {
+			$cls = 'ad-chip ad-chip--practice';
+		}
+		return '<span class="' . esc_attr($cls) . '">' . esc_html($label) . '</span>';
+	}
+
+	/**
+	 * Mobile lesson card HTML.
+	 *
+	 * @param array<string,mixed>              $lesson Lesson.
+	 * @param string                           $view View.
+	 * @param array<int,array<string,mixed>>   $periods Periods list.
+	 * @return string
+	 */
+	public static function render_lesson_card_html(array $lesson, $view, array $periods) {
+		$pmap = array();
+		foreach ($periods as $p) {
+			$pmap[(string) ($p['pair'] ?? '')] = $p;
+		}
+		$pair = (string) ($lesson['pair'] ?? '');
+		$p = $pmap[$pair] ?? array('start' => '—', 'end' => '—');
+		$lines = self::lesson_lines($lesson, $view);
+		$cls = 'ad-lesson-card';
+		$status = (string) ($lesson['status'] ?? 'normal');
+		if ($status === 'replace_teacher' || $status === 'replace_room') {
+			$cls .= ' is-replace';
+		} elseif ($status === 'cancel') {
+			$cls .= ' is-cancel';
+		} elseif ($status === 'practice') {
+			$cls .= ' is-practice';
+		}
+		$html = '<article class="' . esc_attr($cls) . '">';
+		$html .= '<div class="ad-lesson-card__head">';
+		$html .= '<span class="ad-lesson-card__pair">' . esc_html($pair) . ' пара</span>';
+		$html .= '<span class="ad-lesson-card__time">' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</span>';
+		$html .= '</div>';
+		$html .= '<div class="ad-status-line">' . self::render_status_chip($lesson) . '</div>';
+		$html .= '<h3 class="ad-lesson-card__title">' . esc_html((string) ($lesson['title'] ?? '')) . '</h3>';
+		$html .= '<p class="ad-lesson-card__teacher">' . esc_html($lines['line1']) . '</p>';
+		$html .= '<span class="ad-lesson-card__room">' . esc_html($lines['line2']) . '</span>';
+		$html .= '</article>';
+		return $html;
+	}
+
+	/**
+	 * Desktop cell HTML.
+	 *
+	 * @param array<string,mixed>|null $lesson Lesson or null.
+	 * @param string                   $view View.
+	 * @return string
+	 */
+	public static function render_cell_html($lesson, $view) {
+		if (!$lesson) {
+			return '<span class="ad-cell-empty"></span>';
+		}
+		$lines = self::lesson_lines($lesson, $view);
+		$html = '<div class="ad-cell-lesson">';
+		$html .= '<div class="ad-cell-lesson__title">' . esc_html((string) ($lesson['title'] ?? '')) . '</div>';
+		$html .= '<div class="ad-cell-lesson__teacher">' . esc_html($lines['line1']) . '</div>';
+		$html .= '<span class="ad-cell-lesson__room">' . esc_html($lines['line2']) . '</span>';
+		$html .= self::render_status_chip($lesson);
+		$html .= '</div>';
+		return $html;
+	}
+
+	/**
+	 * SSR mobile day tabs + all day panels (inactive panels use hidden).
+	 *
+	 * @param array<string,mixed>            $week Week.
+	 * @param string                         $view View.
+	 * @param string                         $entity Entity id.
+	 * @param int                            $day_index Active day.
+	 * @param array<int,array<string,mixed>> $periods Periods.
+	 * @param string                         $base_url Page URL.
+	 * @param array<string,string>           $nav_args view/entity/week for links.
+	 * @return string
+	 */
+	public static function render_mobile_html(array $week, $view, $entity, $day_index, array $periods, $base_url, array $nav_args) {
+		if (empty($week['published'])) {
+			return '<div class="ad-unpublished" role="status"><h2>Расписание не опубликовано</h2><p>На выбранную неделю расписание ещё не опубликовано.</p></div>';
+		}
+		$days = isset($week['days']) && is_array($week['days']) ? $week['days'] : array();
+		if (!$days) {
+			return '<div class="ad-alert ad-alert--empty">Нет учебных дней</div>';
+		}
+		if ($day_index < 0 || $day_index >= count($days)) {
+			$day_index = 0;
+		}
+
+		$tabs = '<div class="ad-day-tabs" role="tablist" aria-label="Учебные дни">';
+		foreach ($days as $idx => $day) {
+			$selected = ((int) $idx === (int) $day_index);
+			$today_cls = (!empty($week['today']) && ($day['date'] ?? '') === $week['today']) ? ' is-today' : '';
+			$href = self::schedule_url(
+				array_merge(
+					$nav_args,
+					array('day' => (int) $idx)
+				),
+				$base_url
+			);
+			// Anchors work without JavaScript; progressive JS may intercept.
+			$tabs .= '<a role="tab" class="ad-day-tab' . esc_attr($today_cls) . '" href="' . esc_url($href) . '" data-ad-day-index="' . (int) $idx . '" aria-selected="' . ($selected ? 'true' : 'false') . '">';
+			$tabs .= esc_html((string) ($day['weekday'] ?? ''));
+			$tabs .= '<small>' . esc_html(self::format_ru_date((string) ($day['date'] ?? ''))) . '</small>';
+			$tabs .= '</a>';
+		}
+		$tabs .= '</div>';
+
+		$panels = '';
+		foreach ($days as $idx => $day) {
+			$active = ((int) $idx === (int) $day_index);
+			$lessons = self::filter_lessons_for_entity(
+				isset($day['lessons']) && is_array($day['lessons']) ? $day['lessons'] : array(),
+				$view,
+				$entity
+			);
+			usort(
+				$lessons,
+				static function ($a, $b) {
+					return ((int) ($a['pair'] ?? 0)) <=> ((int) ($b['pair'] ?? 0));
+				}
+			);
+			$panels .= '<div class="ad-schedule-panel" role="tabpanel" data-ad-day-panel="' . (int) $idx . '"' . ($active ? '' : ' hidden') . '>';
+			$panels .= '<h2 class="ad-day-heading">' . esc_html((string) ($day['weekday_full'] ?? '')) . ' <span class="ad-day-heading__date">' . esc_html(self::format_ru_date((string) ($day['date'] ?? ''))) . '</span></h2>';
+			if (!$lessons) {
+				$panels .= '<div class="ad-alert ad-alert--empty">Нет занятий</div>';
+			} else {
+				foreach ($lessons as $lesson) {
+					$panels .= self::render_lesson_card_html($lesson, $view, $periods);
+				}
+			}
+			$panels .= '</div>';
+		}
+
+		return $tabs . $panels;
+	}
+
+	/**
+	 * SSR desktop week table.
+	 *
+	 * @param array<string,mixed>            $week Week.
+	 * @param string                         $view View.
+	 * @param string                         $entity Entity id.
+	 * @param array<int,array<string,mixed>> $periods Periods.
+	 * @return string
+	 */
+	public static function render_desktop_html(array $week, $view, $entity, array $periods) {
+		if (empty($week['published'])) {
+			return '<div class="ad-unpublished" role="status"><h2>Расписание не опубликовано</h2><p>На выбранную неделю расписание ещё не опубликовано.</p></div>';
+		}
+		$days = isset($week['days']) && is_array($week['days']) ? $week['days'] : array();
+		$pmap = array();
+		foreach ($periods as $p) {
+			$pmap[(string) ($p['pair'] ?? '')] = $p;
+		}
+		$pairs = array();
+		foreach ($periods as $p) {
+			$pairs[] = (int) ($p['pair'] ?? 0);
+		}
+
+		$html = '<div class="ad-week-table-wrap" tabindex="0"><table class="ad-week-table"><colgroup>';
+		$html .= '<col class="ad-time-col" style="width:5.75rem">';
+		foreach ($days as $_d) {
+			$html .= '<col class="ad-day-col">';
+		}
+		$html .= '</colgroup><thead><tr><th scope="col">Пара</th>';
+		foreach ($days as $day) {
+			$today_cls = (!empty($week['today']) && ($day['date'] ?? '') === $week['today']) ? ' is-today' : '';
+			$html .= '<th scope="col" class="' . esc_attr(trim($today_cls)) . '">';
+			$html .= esc_html((string) ($day['weekday_full'] ?? '')) . '<br><span>';
+			$html .= esc_html(self::format_ru_date((string) ($day['date'] ?? '')) . '.' . substr((string) ($day['date'] ?? ''), 0, 4));
+			$html .= '</span></th>';
+		}
+		$html .= '</tr></thead><tbody>';
+
+		foreach ($pairs as $pair) {
+			$p = $pmap[(string) $pair] ?? array('start' => '—', 'end' => '—');
+			$html .= '<tr><th scope="row" class="ad-time-col">' . esc_html((string) $pair) . '<br>' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</th>';
+			foreach ($days as $day) {
+				$filtered = self::filter_lessons_for_entity(
+					isset($day['lessons']) && is_array($day['lessons']) ? $day['lessons'] : array(),
+					$view,
+					$entity
+				);
+				$lesson = null;
+				foreach ($filtered as $item) {
+					if ((int) ($item['pair'] ?? 0) === (int) $pair) {
+						$lesson = $item;
+						break;
+					}
+				}
+				$td_class = array();
+				if (!empty($week['today']) && ($day['date'] ?? '') === $week['today']) {
+					$td_class[] = 'is-today';
+				}
+				if ($lesson && in_array(($lesson['status'] ?? ''), array('replace_teacher', 'replace_room'), true)) {
+					$td_class[] = 'is-replace';
+				}
+				if ($lesson && ($lesson['status'] ?? '') === 'cancel') {
+					$td_class[] = 'is-cancel';
+				}
+				$html .= '<td class="' . esc_attr(implode(' ', $td_class)) . '">';
+				$html .= self::render_cell_html($lesson, $view);
+				$html .= '</td>';
+			}
+			$html .= '</tr>';
+		}
+		$html .= '</tbody></table></div>';
+		return $html;
+	}
+
+	/**
+	 * Compact «today» list HTML for home finder (SSR fallback).
+	 *
+	 * @param array<string,mixed>            $payload Schedule payload.
+	 * @param string                         $view View.
+	 * @param string                         $entity Entity id.
+	 * @return string
+	 */
+	public static function render_today_html(array $payload, $view, $entity) {
+		$weeks = isset($payload['weeks']) && is_array($payload['weeks']) ? $payload['weeks'] : array();
+		if (!$weeks) {
+			return '<div class="ad-alert ad-alert--empty" role="status">Опубликованное расписание пока отсутствует.</div>';
+		}
+		$today = (string) ($weeks[0]['today'] ?? wp_date('Y-m-d'));
+		$week = null;
+		foreach ($weeks as $w) {
+			if (($w['start'] ?? '') <= $today && ($w['end'] ?? '') >= $today) {
+				$week = $w;
+			}
+		}
+		if (!$week) {
+			$week = $weeks[0];
+		}
+		$day = null;
+		foreach (($week['days'] ?? array()) as $d) {
+			if (($d['date'] ?? '') === $today) {
+				$day = $d;
+				break;
+			}
+		}
+		if (!$day) {
+			return '<div class="ad-alert ad-alert--empty" role="status">Сегодня неучебный день или нет опубликованного дня.</div>';
+		}
+		$lessons = self::filter_lessons_for_entity(
+			isset($day['lessons']) && is_array($day['lessons']) ? $day['lessons'] : array(),
+			$view,
+			$entity
+		);
+		usort(
+			$lessons,
+			static function ($a, $b) {
+				return ((int) ($a['pair'] ?? 0)) <=> ((int) ($b['pair'] ?? 0));
+			}
+		);
+		if (!$lessons) {
+			return '<div class="ad-alert ad-alert--empty" role="status">На сегодня занятий нет.</div>';
+		}
+		$periods = isset($payload['periods']) && is_array($payload['periods']) ? $payload['periods'] : array();
+		$pmap = array();
+		foreach ($periods as $p) {
+			$pmap[(string) ($p['pair'] ?? '')] = $p;
+		}
+		$html = '<ul class="ad-today-list">';
+		foreach ($lessons as $lesson) {
+			$pair = (string) ($lesson['pair'] ?? '');
+			$p = $pmap[$pair] ?? array('start' => '—', 'end' => '—');
+			$lines = self::lesson_lines($lesson, $view);
+			$html .= '<li class="ad-today-item">';
+			$html .= '<div class="ad-today-item__time">' . esc_html($pair) . ' пара · ' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</div>';
+			$html .= '<div class="ad-today-item__title">' . esc_html((string) ($lesson['title'] ?? '—')) . '</div>';
+			$html .= '<div class="ad-today-item__meta">' . esc_html($lines['line1'] . ' · ' . $lines['line2']) . '</div>';
+			$html .= '</li>';
+		}
+		$html .= '</ul>';
+		return $html;
+	}
+
+	/**
+	 * Shortcode output — server-rendered HTML with progressive JS enhancement.
 	 *
 	 * @param array<string,string> $atts Atts.
 	 */
@@ -477,11 +890,18 @@ class ADS_Public {
 		}
 		wp_enqueue_script('ads-public-schedule');
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- public GET navigation.
+		// Prefer ads_day; never rely on reserved WP `day` (date archive collision → 404).
+		$day_raw = null;
+		if (isset($_GET['ads_day'])) {
+			$day_raw = wp_unslash($_GET['ads_day']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		}
 		$payload = self::schedule_payload(
 			array(
 				'view' => isset($_GET['view']) ? wp_unslash($_GET['view']) : 'groups', // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				'entity' => isset($_GET['entity']) ? wp_unslash($_GET['entity']) : '', // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				'week' => isset($_GET['week']) ? wp_unslash($_GET['week']) : '', // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				'day' => $day_raw,
 			)
 		);
 

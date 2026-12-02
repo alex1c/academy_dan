@@ -1,49 +1,181 @@
 <?php
 /**
- * Public schedule markup — mirrors portal demo structure for CSS reuse.
+ * Public schedule — server-rendered HTML (progressive enhancement only).
+ *
+ * Main content is never a JS-only "Загрузка…" placeholder. Day / view / week /
+ * entity navigation works via GET URLs without JavaScript.
  *
  * @package AcademyDanSchedule
- * @var array $payload Schedule DTO.
+ * @var array $payload Schedule DTO from ADS_Public::schedule_payload().
  */
 
 if (!defined('ABSPATH')) {
 	exit;
 }
+
+$view = (string) ($payload['view'] ?? 'groups');
+$entity = (string) ($payload['entity'] ?? '');
+$week_id = (string) ($payload['week'] ?? '');
+$day_index = (int) ($payload['day'] ?? 0);
+$periods = isset($payload['periods']) && is_array($payload['periods']) ? $payload['periods'] : array();
+$weeks = isset($payload['weeks']) && is_array($payload['weeks']) ? $payload['weeks'] : array();
+$entities = isset($payload['entities'][$view]) && is_array($payload['entities'][$view])
+	? $payload['entities'][$view]
+	: array();
+
+$base_url = get_permalink();
+if (!$base_url) {
+	$base_url = home_url('/raspisanie/');
+}
+
+$week_index = 0;
+$current_week = null;
+foreach ($weeks as $idx => $w) {
+	if (($w['id'] ?? '') === $week_id) {
+		$week_index = (int) $idx;
+		$current_week = $w;
+		break;
+	}
+}
+if (!$current_week && !empty($weeks[0])) {
+	$current_week = $weeks[0];
+	$week_id = (string) ($current_week['id'] ?? '');
+	$week_index = 0;
+}
+
+$nav = array(
+	'view' => $view,
+	'entity' => $entity,
+	'week' => $week_id,
+	'day' => $day_index,
+);
+
+$label_for_view = static function ($mode) {
+	if ($mode === 'teachers') {
+		return 'Преподаватель';
+	}
+	if ($mode === 'rooms') {
+		return 'Кабинет';
+	}
+	return 'Учебная группа';
+};
+
+$prev_week = $weeks[max(0, $week_index - 1)] ?? $current_week;
+$next_week = $weeks[min(count($weeks) - 1, $week_index + 1)] ?? $current_week;
+$today_week_id = $week_id;
+foreach ($weeks as $w) {
+	if (!empty($w['today']) && ($w['start'] ?? '') <= $w['today'] && ($w['end'] ?? '') >= $w['today']) {
+		$today_week_id = (string) ($w['id'] ?? $today_week_id);
+		break;
+	}
+}
 ?>
-<div class="ad-schedule" data-ad-schedule>
+<div
+	class="ad-schedule"
+	data-ad-schedule
+	data-ads-ssr="1"
+	data-ads-bound="1"
+	data-ad-view="<?php echo esc_attr($view); ?>"
+	data-ad-entity="<?php echo esc_attr($entity); ?>"
+	data-ad-week="<?php echo esc_attr($week_id); ?>"
+	data-ad-day="<?php echo esc_attr((string) $day_index); ?>"
+>
 	<?php if (!empty($payload['notice'])) : ?>
 		<div class="ad-alert ad-alert--empty" role="status" data-ad-schedule-notice>
-			<?php echo esc_html($payload['notice']); ?>
+			<?php echo esc_html((string) $payload['notice']); ?>
 		</div>
 	<?php endif; ?>
 
 	<div class="ad-schedule-toolbar">
 		<div class="ad-schedule-toolbar__row ad-schedule-toolbar__row--main">
 			<div class="ad-seg" role="tablist" aria-label="<?php esc_attr_e('Тип расписания', 'academy-dan-schedule'); ?>">
-				<button type="button" role="tab" data-ad-schedule-tab="groups" aria-selected="true">Группы</button>
-				<button type="button" role="tab" data-ad-schedule-tab="teachers" aria-selected="false">Преподаватели</button>
-				<button type="button" role="tab" data-ad-schedule-tab="rooms" aria-selected="false">Кабинеты</button>
+				<?php foreach (array('groups' => 'Группы', 'teachers' => 'Преподаватели', 'rooms' => 'Кабинеты') as $mode => $label) : ?>
+					<?php
+					$selected = ($view === $mode);
+					$mode_entity = $entity;
+					if (!empty($payload['entities'][$mode][0]['id']) && $mode !== $view) {
+						// Switching mode: default to first entity of that directory.
+						$mode_entity = (string) $payload['entities'][$mode][0]['id'];
+					}
+					$href = ADS_Public::schedule_url(
+						array(
+							'view' => $mode,
+							'entity' => $mode_entity,
+							'week' => $week_id,
+							'day' => $day_index,
+						),
+						$base_url
+					);
+					?>
+					<a
+						role="tab"
+						href="<?php echo esc_url($href); ?>"
+						data-ad-schedule-tab="<?php echo esc_attr($mode); ?>"
+						aria-selected="<?php echo $selected ? 'true' : 'false'; ?>"
+					><?php echo esc_html($label); ?></a>
+				<?php endforeach; ?>
 			</div>
 
-			<label>
-				<span class="ad-finder__label" data-ad-entity-label>Учебная группа</span>
-				<select class="ad-select" data-ad-entity-select></select>
-			</label>
+			<form class="ad-schedule-entity-form" method="get" action="<?php echo esc_url($base_url); ?>">
+				<input type="hidden" name="view" value="<?php echo esc_attr($view); ?>">
+				<input type="hidden" name="week" value="<?php echo esc_attr($week_id); ?>">
+				<input type="hidden" name="ads_day" value="<?php echo esc_attr((string) $day_index); ?>">
+				<label>
+					<span class="ad-finder__label" data-ad-entity-label><?php echo esc_html($label_for_view($view)); ?></span>
+					<select class="ad-select" name="entity" data-ad-entity-select>
+						<?php foreach ($entities as $item) : ?>
+							<option
+								value="<?php echo esc_attr((string) ($item['id'] ?? '')); ?>"
+								<?php selected((string) ($item['id'] ?? ''), $entity); ?>
+							><?php echo esc_html((string) ($item['label'] ?? '')); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</label>
+				<noscript>
+					<button type="submit" class="ad-btn ad-btn--primary">Показать</button>
+				</noscript>
+			</form>
 
 			<div class="ad-week-nav" aria-label="Навигация по неделям">
-				<button type="button" data-ad-week="prev" aria-label="Предыдущая неделя">←</button>
-				<button type="button" data-ad-week="current" aria-current="date">Сегодня</button>
-				<button type="button" data-ad-week="next" aria-label="Следующая неделя">→</button>
-				<span class="ad-week-range" data-ad-week-range></span>
+				<a
+					href="<?php echo esc_url(ADS_Public::schedule_url(array('view' => $view, 'entity' => $entity, 'week' => (string) ($prev_week['id'] ?? $week_id), 'day' => $day_index), $base_url)); ?>"
+					data-ad-week="prev"
+					aria-label="Предыдущая неделя"
+				>←</a>
+				<a
+					href="<?php echo esc_url(ADS_Public::schedule_url(array('view' => $view, 'entity' => $entity, 'week' => $today_week_id, 'day' => ''), $base_url)); ?>"
+					data-ad-week="current"
+					aria-current="date"
+				>Сегодня</a>
+				<a
+					href="<?php echo esc_url(ADS_Public::schedule_url(array('view' => $view, 'entity' => $entity, 'week' => (string) ($next_week['id'] ?? $week_id), 'day' => $day_index), $base_url)); ?>"
+					data-ad-week="next"
+					aria-label="Следующая неделя"
+				>→</a>
+				<span class="ad-week-range" data-ad-week-range><?php echo esc_html((string) ($current_week['range_label'] ?? '')); ?></span>
 			</div>
 		</div>
 	</div>
 
 	<div class="ad-mobile-only" data-ad-mobile-schedule>
-		<div class="ad-loading">Загрузка…</div>
+		<?php
+		if ($current_week) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helpers escape internally.
+			echo ADS_Public::render_mobile_html($current_week, $view, $entity, $day_index, $periods, $base_url, $nav);
+		} else {
+			echo '<div class="ad-alert ad-alert--empty" role="status">На выбранный период опубликованное расписание пока отсутствует.</div>';
+		}
+		?>
 	</div>
 	<div class="ad-desktop-only" data-ad-desktop-schedule>
-		<div class="ad-loading">Загрузка…</div>
+		<?php
+		if ($current_week) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helpers escape internally.
+			echo ADS_Public::render_desktop_html($current_week, $view, $entity, $periods);
+		} else {
+			echo '<div class="ad-alert ad-alert--empty" role="status">На выбранный период опубликованное расписание пока отсутствует.</div>';
+		}
+		?>
 	</div>
 </div>
 

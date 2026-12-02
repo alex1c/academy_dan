@@ -185,6 +185,13 @@
 				return
 			}
 			if (!cachedWeeks || !cachedWeeks.length) {
+				// Phase 2.3: never wipe server-rendered «today» when REST fails / is slow.
+				if (
+					todayHost.getAttribute('data-ad-today-ssr') === '1' &&
+					todayHost.innerHTML.trim().length > 0
+				) {
+					return
+				}
 				todayHost.innerHTML =
 					'<div class="ad-alert ad-alert--empty" role="status">Опубликованное расписание пока отсутствует.</div>'
 				return
@@ -264,6 +271,10 @@
 				tab.classList.toggle('is-active', on)
 			})
 			root.setAttribute('data-mode', mode)
+			var viewInput = root.querySelector('[data-ad-finder-view]')
+			if (viewInput) {
+				viewInput.value = mode
+			}
 			setEntityLabel(root, mode)
 			fillSelect(mode, preferredEntity)
 			refreshToday()
@@ -323,7 +334,11 @@
 		if (!root || !dataNode) {
 			return
 		}
-		if (root.getAttribute('data-ads-bound') === '1') {
+		// Plugin SSR / already-bound schedule: never rebuild mounts (BUG-01 hardening).
+		if (
+			root.getAttribute('data-ads-bound') === '1' ||
+			root.getAttribute('data-ads-ssr') === '1'
+		) {
 			return
 		}
 

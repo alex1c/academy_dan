@@ -185,7 +185,12 @@
 	gap: var(--ad-space-2);
 }
 
-.ad-seg button {
+.ad-seg button,
+.ad-seg a[role="tab"] {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.35rem;
 	min-height: var(--ad-touch);
 	padding: 0.45rem 0.95rem;
 	border: 1px solid var(--ad-border);
@@ -196,10 +201,12 @@
 	font-weight: 600;
 	font-size: var(--ad-fs-small);
 	cursor: pointer;
+	text-decoration: none;
 }
 
 .ad-seg button[aria-selected="true"],
-.ad-seg button.is-active {
+.ad-seg button.is-active,
+.ad-seg a[role="tab"][aria-selected="true"] {
 	background: var(--ad-navy);
 	border-color: var(--ad-navy);
 	color: var(--ad-white);

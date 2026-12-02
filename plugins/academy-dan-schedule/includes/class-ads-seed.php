@@ -32,7 +32,8 @@ class ADS_Seed {
 		}
 		check_admin_referer('ads_seed_demo');
 		try {
-			$result = self::run(false);
+			// Force rebuild so demo weekdays get distinct subjects (public UI day tabs).
+			$result = self::run(true);
 			wp_safe_redirect(add_query_arg(array('page' => 'ads-schedule', 'ads_seed' => '1', 'lessons' => $result['lessons']), admin_url('admin.php')));
 			exit;
 		} catch (Throwable $e) {
@@ -64,7 +65,8 @@ class ADS_Seed {
 	/**
 	 * Idempotent seed: skips creating duplicate codes; does not wipe user data.
 	 *
-	 * @param bool $force Unused reserved flag.
+	 * @param bool $force When true, rebuild demo week lessons even if already dense
+	 *                    (needed so each weekday has visibly different subjects).
 	 * @return array<string,int>
 	 */
 	public static function run($force = false) {
@@ -228,27 +230,32 @@ class ADS_Seed {
 			throw new RuntimeException($draft->get_error_message());
 		}
 
-		// If draft already has many lessons, skip refill (idempotent).
+		// If draft already has many lessons, skip refill unless --force (Phase 2.3:
+		// demo days must differ so mobile day tabs show real lesson changes).
 		$existing_lessons = ADS_Schedule::get_lessons((int) $draft->id);
 		$lesson_count = count($existing_lessons);
-		if ($lesson_count < 50) {
-			// Clear partial seed drafts before refill (idempotent rebuild of demo week only).
+		if ($force || $lesson_count < 50) {
+			// Clear partial / stale seed drafts before refill (demo week only).
 			$wpdb->delete(ADS_DB::table('lessons'), array('version_id' => (int) $draft->id), array('%d'));
 			$lesson_count = 0;
 			$periods = ADS_Calendar::periods_for_set((int) $week->period_set_id);
 			$days_count = ADS_Calendar::days_count_for_week($calendar_id, $week->week_start);
 			$ltable = ADS_DB::table('lessons');
+			$subject_n = max(1, count($subject_ids));
+			$teacher_n = max(1, count($teacher_ids));
+			$room_n = max(1, count($room_ids));
 			// Bulk insert (seed only) — conflict-free by construction; one publish validates.
 			foreach ($group_ids as $gi => $gid) {
 				for ($d = 0; $d < $days_count; $d++) {
 					$pairs = min(3, count($periods));
 					for ($pi = 0; $pi < $pairs; $pi++) {
 						$period = $periods[$pi];
-						// Same teacher/room may repeat across non-overlapping pairs; unique within a period.
-						$teacher_id = $teacher_ids[$gi % count($teacher_ids)];
-						$room_id = $room_ids[$gi % count($room_ids)];
-						$subject_id = $subject_ids[($gi + $pi) % count($subject_ids)];
-						if ($subject_id === $subject_ids[0] && $room_id !== $room_ids[0]) {
+						// Rotate teacher/room/subject by weekday so each day looks different
+						// for the same group (required for public day-tab acceptance tests).
+						$teacher_id = $teacher_ids[($gi + $d) % $teacher_n];
+						$room_id = $room_ids[($gi + $d + $pi) % $room_n];
+						$subject_id = $subject_ids[($gi + $pi + $d) % $subject_n];
+						if ($subject_id === $subject_ids[0] && $room_id !== $room_ids[0] && $subject_n > 1) {
 							$subject_id = $subject_ids[1];
 						}
 						$ok = $wpdb->insert(
