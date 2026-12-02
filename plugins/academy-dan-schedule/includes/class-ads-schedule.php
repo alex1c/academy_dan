@@ -575,6 +575,18 @@ class ADS_Schedule {
 				if (!$prev || $prev->status !== 'published') {
 					return self::err('Текущая публикация повреждена.');
 				}
+				// An open draft becomes stale after a replacement. Require an
+				// explicit ack so the dispatcher does not lose unsaved work silently.
+				if ($week->draft_version_id && empty($change['ack_stale_draft'])) {
+					return self::err(
+						'У недели есть открытый черновик. Замена сразу публикуется и сделает черновик устаревшим. Подтвердите, что это приемлемо, или сначала опубликуйте / сбросьте черновик.',
+						409,
+						array(
+							'needs_ack_draft' => true,
+							'draft_version_id' => (int) $week->draft_version_id,
+						)
+					);
+				}
 
 				$now = ADS_DB::now();
 				$vtable = ADS_DB::table('schedule_versions');
@@ -683,6 +695,10 @@ class ADS_Schedule {
 					'cancel' => 'replace:cancel',
 				);
 				$update['note'] = $note_by_type[$type] ?? 'replace:other';
+				if (!empty($change['restore_planned'])) {
+					$update['status'] = 'planned';
+					$update['note'] = '';
+				}
 				$same = true;
 				foreach ($update as $field => $value) {
 					$current = $lesson->{$field} ?? null;
@@ -706,7 +722,16 @@ class ADS_Schedule {
 					// Leave previous publication intact; discard temp version rows.
 					$wpdb->delete($ltable, array('version_id' => $new_id), array('%d'));
 					$wpdb->delete($vtable, array('id' => $new_id), array('%d'));
-					return self::err('Замена создаёт конфликты.', 409, array('conflicts' => $report));
+					$first = $report['blocking'][0]['message'] ?? 'обнаружен конфликт';
+					return self::err(
+						sprintf(
+							'Замена не опубликована: %d блокирующих конфликтов. %s',
+							count($report['blocking']),
+							$first
+						),
+						409,
+						array('conflicts' => $report)
+					);
 				}
 
 				$snapshot = self::build_snapshot($week, $new_id);
@@ -756,11 +781,292 @@ class ADS_Schedule {
 				);
 				ADS_DB::audit('replacement', 'week', $week_id, array('version_id' => $new_id, 'type' => $type));
 
+				$public_detail = self::replacement_public_detail($before, array_merge($before, $update), $type);
 				return array(
 					'published_version_id' => $new_id,
 					'warnings' => $report['warnings'],
+					'draft_stale' => (bool) $week->draft_version_id,
+					'public_summary' => $public_detail,
 				);
 			}
+		);
+	}
+
+	/**
+	 * Admin history of replacements from change_log + versions (not a second store).
+	 *
+	 * @param array<string,mixed> $args Filters.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function list_replacements(array $args = array()) {
+		global $wpdb;
+		$clog = ADS_DB::table('change_log');
+		$ver = ADS_DB::table('schedule_versions');
+		$weeks = ADS_DB::table('weeks');
+		$where = array("c.operation_type = 'replacement'");
+		$params = array();
+		if (!empty($args['week_id'])) {
+			$where[] = 'v.week_id = %d';
+			$params[] = (int) $args['week_id'];
+		}
+		$sql = "SELECT c.*, v.week_id, v.status AS version_status, v.published_at, v.published_by, v.operation_note, w.week_start
+			FROM {$clog} c
+			INNER JOIN {$ver} v ON v.id = c.version_id
+			INNER JOIN {$weeks} w ON w.id = v.week_id
+			WHERE " . implode(' AND ', $where) . '
+			ORDER BY c.created_at DESC, c.id DESC
+			LIMIT 200';
+		if ($params) {
+			$sql = $wpdb->prepare($sql, $params);
+		}
+		$rows = $wpdb->get_results($sql);
+		$out = array();
+		$type_filter = sanitize_key($args['change_type'] ?? '');
+		$group_filter = !empty($args['group_id']) ? (int) $args['group_id'] : 0;
+		foreach ((array) $rows as $row) {
+			$before = $row->before_json ? json_decode($row->before_json, true) : array();
+			$after = $row->after_json ? json_decode($row->after_json, true) : array();
+			$item = self::enrich_replacement_row($row, $before, $after);
+			if ($type_filter && $item['change_type'] !== $type_filter) {
+				continue;
+			}
+			if ($group_filter && (int) $item['group_id'] !== $group_filter) {
+				continue;
+			}
+			$out[] = $item;
+			if (count($out) >= 100) {
+				break;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Reverse one replacement as a new published version when still safe.
+	 *
+	 * @param int  $week_id Week.
+	 * @param int  $change_log_id change_log id.
+	 * @param bool $ack_stale_draft Confirm open draft may go stale.
+	 * @return array|WP_Error
+	 */
+	public static function undo_replacement($week_id, $change_log_id, $ack_stale_draft = false) {
+		global $wpdb;
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT c.*, v.week_id, v.status
+				FROM ' . ADS_DB::table('change_log') . ' c
+				INNER JOIN ' . ADS_DB::table('schedule_versions') . ' v ON v.id = c.version_id
+				WHERE c.id = %d AND c.operation_type = %s',
+				$change_log_id,
+				'replacement'
+			)
+		);
+		if (!$row || (int) $row->week_id !== (int) $week_id) {
+			return self::err('Запись замены не найдена.', 404);
+		}
+		$before = $row->before_json ? json_decode($row->before_json, true) : null;
+		$after = $row->after_json ? json_decode($row->after_json, true) : null;
+		if (!is_array($before) || !is_array($after) || !array_key_exists('day_index', $after)) {
+			return self::err('Нельзя отменить: в журнале нет достаточных данных о занятии.');
+		}
+		$week = self::get_week($week_id);
+		if (!$week || !$week->published_version_id) {
+			return self::err('Нет опубликованного расписания.');
+		}
+		$current_lessons = self::get_lessons((int) $week->published_version_id);
+		$current = null;
+		foreach ($current_lessons as $lesson) {
+			if ((int) $lesson->day_index === (int) $after['day_index']
+				&& (int) $lesson->period_id === (int) $after['period_id']
+				&& (int) $lesson->group_id === (int) $after['group_id']
+			) {
+				$current = $lesson;
+				break;
+			}
+		}
+		if (!$current) {
+			return self::err('Безопасная отмена невозможна: занятие больше не существует в актуальной публикации.');
+		}
+		// Safe only when the live lesson still matches the replacement result.
+		foreach (array('subject_id', 'teacher_id', 'room_id', 'status') as $field) {
+			if ((string) ($current->{$field}) !== (string) ($after[$field] ?? '')) {
+				return self::err(
+					'Безопасная отмена невозможна: после этой замены занятие уже меняли снова. Отмените более позднюю замену или исправьте занятие вручную.'
+				);
+			}
+		}
+		$change = array(
+			'lesson_id' => (int) $current->id,
+			'day_index' => (int) $after['day_index'],
+			'period_id' => (int) $after['period_id'],
+			'group_id' => (int) $after['group_id'],
+			'reason' => 'Отмена замены #' . (int) $change_log_id,
+			'ack_stale_draft' => $ack_stale_draft,
+		);
+		if (($before['status'] ?? '') === 'cancelled' || ($after['status'] ?? '') === 'cancelled') {
+			if (($before['status'] ?? '') !== 'cancelled') {
+				$change['change_type'] = 'other';
+				$change['teacher_id'] = (int) $before['teacher_id'];
+				$change['room_id'] = (int) $before['room_id'];
+				$change['subject_id'] = (int) $before['subject_id'];
+				// Restore planned by applying non-cancel fields; status must flip back.
+			}
+		}
+		if ((int) ($before['teacher_id'] ?? 0) !== (int) ($after['teacher_id'] ?? 0)) {
+			$change['change_type'] = 'teacher';
+			$change['teacher_id'] = (int) $before['teacher_id'];
+		} elseif ((int) ($before['room_id'] ?? 0) !== (int) ($after['room_id'] ?? 0)) {
+			$change['change_type'] = 'room';
+			$change['room_id'] = (int) $before['room_id'];
+		} elseif ((int) ($before['subject_id'] ?? 0) !== (int) ($after['subject_id'] ?? 0)) {
+			$change['change_type'] = 'subject';
+			$change['subject_id'] = (int) $before['subject_id'];
+		} elseif (($after['status'] ?? '') === 'cancelled' && ($before['status'] ?? '') !== 'cancelled') {
+			// Undo cancel: restore previous resources as a multi-field update.
+			$change['change_type'] = 'other';
+			$change['teacher_id'] = (int) $before['teacher_id'];
+			$change['room_id'] = (int) $before['room_id'];
+			$change['subject_id'] = (int) $before['subject_id'];
+		} else {
+			return self::err('Нельзя определить обратное изменение для этой записи.');
+		}
+		// apply_replacement always sets status from cancel type; for undo of cancel we need planned.
+		if (($after['status'] ?? '') === 'cancelled') {
+			return self::undo_cancel_replacement($week_id, $current, $before, $change);
+		}
+		return self::apply_replacement($week_id, $change);
+	}
+
+	/**
+	 * Restore a cancelled lesson by publishing a new replacement version.
+	 *
+	 * @param int                 $week_id Week.
+	 * @param object              $current Current lesson.
+	 * @param array<string,mixed> $before Prior state.
+	 * @param array<string,mixed> $change Ack flags / reason.
+	 * @return array|WP_Error
+	 */
+	private static function undo_cancel_replacement($week_id, $current, array $before, array $change) {
+		$payload = array(
+			'lesson_id' => (int) $current->id,
+			'day_index' => (int) $current->day_index,
+			'period_id' => (int) $current->period_id,
+			'group_id' => (int) $current->group_id,
+			'change_type' => 'other',
+			'teacher_id' => (int) $before['teacher_id'],
+			'room_id' => (int) $before['room_id'],
+			'subject_id' => (int) $before['subject_id'],
+			'reason' => $change['reason'] ?? '',
+			'ack_stale_draft' => !empty($change['ack_stale_draft']),
+			'restore_planned' => true,
+		);
+		return self::apply_replacement($week_id, $payload);
+	}
+
+	/**
+	 * @param array<string,mixed> $before Before.
+	 * @param array<string,mixed> $after After.
+	 * @param string              $type Change type.
+	 * @return array<string,string>
+	 */
+	private static function replacement_public_detail(array $before, array $after, $type) {
+		$group = ADS_Directories::get('groups', (int) ($after['group_id'] ?? 0));
+		$subject = ADS_Directories::get('subjects', (int) ($after['subject_id'] ?? ($before['subject_id'] ?? 0)));
+		$teacher = ADS_Directories::get('teachers', (int) ($after['teacher_id'] ?? 0));
+		$room = ADS_Directories::get('rooms', (int) ($after['room_id'] ?? 0));
+		$change = 'Замена';
+		$detail = $subject ? $subject->name : 'Изменение';
+		if ($type === 'cancel' || ($after['status'] ?? '') === 'cancelled') {
+			$change = 'Отмена занятия';
+			$detail = ($subject ? $subject->name : 'Занятие') . ' — отмена занятия';
+		} elseif ($type === 'room') {
+			$change = 'Замена кабинета';
+			$detail = ($subject ? $subject->name : 'Дисциплина') . ' — кабинет: ' . ($room ? $room->code : '—');
+		} elseif ($type === 'teacher') {
+			$change = 'Замена преподавателя';
+			$detail = ($subject ? $subject->name : 'Дисциплина') . ' — преподаватель: ' . ($teacher ? $teacher->full_name : '—');
+		} elseif ($type === 'subject') {
+			$change = 'Замена дисциплины';
+			$detail = 'Дисциплина: ' . ($subject ? $subject->name : '—');
+		}
+		return array(
+			'group' => $group ? $group->name : '—',
+			'change' => $change,
+			'detail' => $detail,
+		);
+	}
+
+	/**
+	 * @param object              $row Log row.
+	 * @param array<string,mixed> $before Before.
+	 * @param array<string,mixed> $after After.
+	 * @return array<string,mixed>
+	 */
+	private static function enrich_replacement_row($row, array $before, array $after) {
+		$group = ADS_Directories::get('groups', (int) ($after['group_id'] ?? 0));
+		$subject = ADS_Directories::get('subjects', (int) ($after['subject_id'] ?? ($before['subject_id'] ?? 0)));
+		$period = null;
+		if (!empty($after['period_id'])) {
+			global $wpdb;
+			$period = $wpdb->get_row(
+				$wpdb->prepare('SELECT * FROM ' . ADS_DB::table('periods') . ' WHERE id = %d', (int) $after['period_id'])
+			);
+		}
+		$type = 'other';
+		$was = '';
+		$became = '';
+		if (($after['status'] ?? '') === 'cancelled' || ($after['note'] ?? '') === 'replace:cancel') {
+			$type = 'cancel';
+			$was = 'проводится';
+			$became = 'отменено';
+		} elseif ((int) ($before['room_id'] ?? 0) !== (int) ($after['room_id'] ?? 0)) {
+			$type = 'room';
+			$rb = ADS_Directories::get('rooms', (int) ($before['room_id'] ?? 0));
+			$ra = ADS_Directories::get('rooms', (int) ($after['room_id'] ?? 0));
+			$was = $rb ? $rb->code : '—';
+			$became = $ra ? $ra->code : '—';
+		} elseif ((int) ($before['teacher_id'] ?? 0) !== (int) ($after['teacher_id'] ?? 0)) {
+			$type = 'teacher';
+			$tb = ADS_Directories::get('teachers', (int) ($before['teacher_id'] ?? 0));
+			$ta = ADS_Directories::get('teachers', (int) ($after['teacher_id'] ?? 0));
+			$was = $tb ? $tb->full_name : '—';
+			$became = $ta ? $ta->full_name : '—';
+		} elseif ((int) ($before['subject_id'] ?? 0) !== (int) ($after['subject_id'] ?? 0)) {
+			$type = 'subject';
+			$sb = ADS_Directories::get('subjects', (int) ($before['subject_id'] ?? 0));
+			$sa = ADS_Directories::get('subjects', (int) ($after['subject_id'] ?? 0));
+			$was = $sb ? $sb->name : '—';
+			$became = $sa ? $sa->name : '—';
+		}
+		$actor = '';
+		if ($row->actor_id) {
+			$user = get_userdata((int) $row->actor_id);
+			$actor = $user ? $user->display_name : ('#' . (int) $row->actor_id);
+		}
+		$date = '';
+		if (!empty($row->week_start) && array_key_exists('day_index', $after)) {
+			$date = ADS_Calendar::date_for_day_index($row->week_start, (int) $after['day_index']);
+		}
+		return array(
+			'id' => (int) $row->id,
+			'version_id' => (int) $row->version_id,
+			'week_id' => (int) $row->week_id,
+			'week_start' => $row->week_start,
+			'version_status' => $row->version_status,
+			'lesson_date' => $date,
+			'day_index' => (int) ($after['day_index'] ?? -1),
+			'group_id' => (int) ($after['group_id'] ?? 0),
+			'group_name' => $group ? $group->name : '—',
+			'pair_no' => $period ? (int) $period->pair_no : null,
+			'period_id' => (int) ($after['period_id'] ?? 0),
+			'subject_name' => $subject ? $subject->name : '—',
+			'change_type' => $type,
+			'was' => $was,
+			'became' => $became,
+			'reason' => (string) $row->reason,
+			'actor' => $actor,
+			'created_at' => $row->created_at,
+			'can_undo' => $row->version_status === 'published',
 		);
 	}
 

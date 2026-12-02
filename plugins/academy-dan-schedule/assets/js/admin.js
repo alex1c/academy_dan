@@ -101,6 +101,55 @@
 		return ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i] || String(i)
 	}
 
+	function noteFor(kind, id) {
+		var list = (state.boot && state.boot[kind]) || []
+		var row = list.find(function (item) {
+			return Number(item.id) === Number(id)
+		})
+		return row && row.internal_note ? String(row.internal_note) : ''
+	}
+
+	function notesHtml(parts) {
+		var lines = parts.filter(function (p) {
+			return p.text
+		})
+		if (!lines.length) return ''
+		return (
+			'<div class="ads-notes__box"><strong>Служебные комментарии</strong><ul>' +
+			lines
+				.map(function (p) {
+					return '<li><em>' + escapeHtml(p.label) + ':</em> ' + escapeHtml(p.text) + '</li>'
+				})
+				.join('') +
+			'</ul></div>'
+		)
+	}
+
+	function weekLabel(w) {
+		return (w.range_label || w.week_start) + (w.published_version_id ? ' · опубл.' : '') + (w.draft_version_id ? ' · черн.' : '')
+	}
+
+	function preferWeekId(weeks, currentMonday) {
+		var preferred = weeks.find(function (w) {
+			return w.week_start === currentMonday
+		})
+		if (preferred) return Number(preferred.id)
+		var past = weeks
+			.filter(function (w) {
+				return w.week_start <= currentMonday
+			})
+			.sort(function (a, b) {
+				return a.week_start < b.week_start ? 1 : -1
+			})
+		if (past.length) return Number(past[0].id)
+		var future = weeks
+			.slice()
+			.sort(function (a, b) {
+				return a.week_start > b.week_start ? 1 : -1
+			})
+		return future.length ? Number(future[0].id) : null
+	}
+
 	function notify(text, kind) {
 		var root = mount()
 		if (!root) return
@@ -128,7 +177,7 @@
 	function renderDirectory(type, fields) {
 		var root = mount()
 		root.innerHTML = ''
-		var search = el('input', { type: 'search', placeholder: 'Поиск по названию или коду' })
+		var search = el('input', { type: 'search', placeholder: 'Поиск по названию, коду или служебному комментарию' })
 		var tableHost = el('div')
 		var editHost = el('div')
 		var form = el('div', { className: 'ads-inline-form' })
@@ -136,6 +185,8 @@
 		fields.forEach(function (f) {
 			if (f.kind === 'building') {
 				form.appendChild(el('label', null, f.label + '<select name="' + f.name + '"></select>'))
+			} else if (f.kind === 'note') {
+				form.appendChild(el('label', null, f.label + '<textarea name="' + f.name + '" rows="2" placeholder="Необязательно, только для сотрудников"></textarea>'))
 			} else {
 				form.appendChild(el('label', null, f.label + '<input name="' + f.name + '" type="text">'))
 			}
@@ -194,6 +245,15 @@
 							'</option>'
 					})
 					html += '</select></label>'
+				} else if (f.kind === 'note') {
+					html +=
+						'<label>' +
+						escapeHtml(f.label) +
+						'<textarea data-edit="' +
+						f.name +
+						'" rows="3">' +
+						escapeHtml(row[f.name] || '') +
+						'</textarea></label>'
 				} else {
 					html +=
 						'<label>' +
@@ -297,6 +357,7 @@
 							})
 							text = building ? building.name : row.building_id
 						}
+						if (f.kind === 'note' && text.length > 80) text = text.slice(0, 80) + '…'
 						html += '<td>' + escapeHtml(text) + '</td>'
 					})
 					html += '<td>' + (Number(row.is_active) ? 'да' : 'нет') + '</td><td>'
@@ -368,7 +429,7 @@
 				.then(function () {
 					fields.forEach(function (f) {
 						var input = form.querySelector('[name="' + f.name + '"]')
-						if (input && input.tagName === 'INPUT') input.value = ''
+						if (input && (input.tagName === 'INPUT' || input.tagName === 'TEXTAREA')) input.value = ''
 					})
 					notify('Запись добавлена. Чтобы задать кабинеты дисциплины, нажмите «Изменить».', 'ok')
 					load()
@@ -392,19 +453,27 @@
 	/* ---------- Periods / calendar ---------- */
 	function renderPeriods() {
 		var root = mount()
-		root.innerHTML = '<p class="ads-muted">Пары одной сетки не должны пересекаться. Пара, которая уже стоит в расписании, не удаляется: опубликованные версии хранят её номер.</p><div data-host></div>'
+		root.innerHTML =
+			'<p class="ads-muted">Пары одной сетки не должны пересекаться. Пара, которая уже стоит в расписании, не удаляется: опубликованные версии хранят её номер. Служебный комментарий виден только сотрудникам.</p><div data-host></div>'
 		var host = root.querySelector('[data-host]')
 		api('/admin/periods').then(function (data) {
+			var setNote = data.period_set_note || ''
 			var rows = (data.periods || []).map(function (r) {
 				return {
 					id: r.id,
 					pair_no: r.pair_no,
 					start_time: String(r.start_time).slice(0, 5),
 					end_time: String(r.end_time).slice(0, 5),
+					internal_note: r.internal_note || '',
 				}
 			})
 			function paint() {
-				var html = '<table class="ads-table"><thead><tr><th>Пара</th><th>Начало</th><th>Конец</th><th></th></tr></thead><tbody>'
+				var html =
+					'<label>Служебный комментарий сетки<textarea data-set-note rows="2" placeholder="Необязательно">' +
+					escapeHtml(setNote) +
+					'</textarea></label>'
+				html +=
+					'<table class="ads-table"><thead><tr><th>Пара</th><th>Начало</th><th>Конец</th><th>Служебный комментарий</th><th></th></tr></thead><tbody>'
 				rows.forEach(function (r, idx) {
 					html +=
 						'<tr><td><input data-i="' +
@@ -419,13 +488,24 @@
 						idx +
 						'" data-f="end_time" value="' +
 						r.end_time +
-						'"></td><td><button type="button" class="button" data-remove="' +
+						'"></td><td><textarea data-i="' +
+						idx +
+						'" data-f="internal_note" rows="2">' +
+						escapeHtml(r.internal_note || '') +
+						'</textarea></td><td><button type="button" class="button" data-remove="' +
 						idx +
 						'">Убрать</button></td></tr>'
 				})
 				html += '</tbody></table>'
 				host.innerHTML = html
-				host.querySelectorAll('input').forEach(function (input) {
+				var setNoteEl = host.querySelector('[data-set-note]')
+				if (setNoteEl) {
+					setNoteEl.addEventListener('change', function () {
+						setNote = setNoteEl.value
+					})
+				}
+				host.querySelectorAll('input, textarea').forEach(function (input) {
+					if (!input.getAttribute('data-i')) return
 					input.addEventListener('change', function () {
 						var i = Number(input.getAttribute('data-i'))
 						var f = input.getAttribute('data-f')
@@ -446,7 +526,7 @@
 					className: 'button',
 					type: 'button',
 					onClick: function () {
-						rows.push({ pair_no: rows.length + 1, start_time: '18:15', end_time: '19:45' })
+						rows.push({ pair_no: rows.length + 1, start_time: '18:15', end_time: '19:45', internal_note: '' })
 						paint()
 					},
 				}, 'Добавить пару')
@@ -458,15 +538,21 @@
 					onClick: function () {
 						api('/admin/periods', {
 							method: 'POST',
-							body: { period_set_id: data.period_set_id, periods: rows },
+							body: {
+								period_set_id: data.period_set_id,
+								period_set_note: setNote,
+								periods: rows,
+							},
 						})
 							.then(function (saved) {
+								setNote = saved.period_set_note || ''
 								rows = (saved.periods || []).map(function (r) {
 									return {
 										id: r.id,
 										pair_no: r.pair_no,
 										start_time: String(r.start_time).slice(0, 5),
 										end_time: String(r.end_time).slice(0, 5),
+										internal_note: r.internal_note || '',
 									}
 								})
 								paint()
@@ -512,7 +598,9 @@
 				escapeHtml(cal.name || '') +
 				'"></label><label>Часовой пояс<input data-tz value="' +
 				escapeHtml(cal.timezone || '') +
-				'"></label><button type="button" class="button button-primary" data-save-cal>Сохранить календарь</button></div>'
+				'"></label><label>Служебный комментарий<textarea data-note rows="2" placeholder="Необязательно, только для сотрудников">' +
+				escapeHtml(cal.internal_note || '') +
+				'</textarea></label><button type="button" class="button button-primary" data-save-cal>Сохранить календарь</button></div>'
 			html += '<h2>Учебные дни по месяцам</h2><table class="ads-table"><thead><tr><th>Месяц</th><th>Дней в неделе</th></tr></thead><tbody>'
 			for (var m = 1; m <= 12; m++) {
 				html +=
@@ -552,6 +640,7 @@
 						calendar_id: data.calendar_id,
 						name: host.querySelector('[data-name]').value,
 						timezone: host.querySelector('[data-tz]').value,
+						internal_note: host.querySelector('[data-note]').value,
 					},
 				})
 					.then(function (next) {
@@ -915,13 +1004,17 @@
 		search.addEventListener('input', apply)
 		if (fit) fit.addEventListener('change', apply)
 		select.addEventListener('change', function () {
-			state.dirty = true
-			var root = mount()
-			if (root) statusBox(root, 'Есть несохранённые изменения в форме занятия.', 'warn')
+			if (panel() === 'editor') {
+				state.dirty = true
+				var root = mount()
+				if (root) statusBox(root, 'Есть несохранённые изменения в форме занятия.', 'warn')
+			}
 			apply()
 			if (field === 'subject_id') {
 				var roomSelect = drawer.querySelector('[data-f="room_id"]')
-				fillPicker(drawer, 'room_id', drawer._rooms, roomSelect.value, period, ignoreLessonId, Number(select.value))
+				if (roomSelect && drawer._rooms) {
+					fillPicker(drawer, 'room_id', drawer._rooms, roomSelect.value, period, ignoreLessonId, Number(select.value))
+				}
 			}
 		})
 		apply()
@@ -964,12 +1057,31 @@
 			'<label>Статус<select data-f="status"><option value="planned">Планируется</option><option value="cancelled"' +
 			(existing && existing.status === 'cancelled' ? ' selected' : '') +
 			'>Отменено</option></select></label>' +
+			'<div class="ads-notes" data-notes></div>' +
 			'<div class="ads-drawer__actions"></div>'
 		drawer._rooms = rooms
 		var subjectControl = drawer.querySelector('[data-f="subject_id"]')
 		bindPicker(drawer, 'subject_id', subjects, period, ignoreId, null, existing && existing.subject_id)
 		bindPicker(drawer, 'teacher_id', teachers, period, ignoreId, null, existing && existing.teacher_id)
 		bindPicker(drawer, 'room_id', rooms, period, ignoreId, subjectControl, existing && existing.room_id)
+		function refreshNotes() {
+			var host = drawer.querySelector('[data-notes]')
+			if (!host) return
+			var gid = Number(group.id)
+			var sid = Number(drawer.querySelector('[data-f="subject_id"]').value)
+			var tid = Number(drawer.querySelector('[data-f="teacher_id"]').value)
+			var rid = Number(drawer.querySelector('[data-f="room_id"]').value)
+			host.innerHTML = notesHtml([
+				{ label: 'Группа', text: noteFor('groups', gid) },
+				{ label: 'Дисциплина', text: noteFor('subjects', sid) },
+				{ label: 'Преподаватель', text: noteFor('teachers', tid) },
+				{ label: 'Кабинет', text: noteFor('rooms', rid) },
+			])
+		}
+		;['subject_id', 'teacher_id', 'room_id'].forEach(function (field) {
+			drawer.querySelector('[data-f="' + field + '"]').addEventListener('change', refreshNotes)
+		})
+		refreshNotes()
 		var actions = drawer.querySelector('.ads-drawer__actions')
 		actions.appendChild(
 			el('button', {
@@ -1221,9 +1333,10 @@
 		if (!host) return
 		var blocking = state.report.blocking || []
 		var warnings = state.report.warnings || []
+		var isEditor = panel() === 'editor'
 		if (!blocking.length && !warnings.length) {
 			host.innerHTML = ''
-			renderMatrix()
+			if (isEditor) renderMatrix()
 			return
 		}
 		var html =
@@ -1232,18 +1345,56 @@
 			'. Предупреждений: ' +
 			warnings.length +
 			'.</strong>'
+		function detailBlock(entry) {
+			var parts = []
+			if (entry.lesson) {
+				parts.push(
+					'Занятие: ' +
+						(entry.lesson.weekday || '') +
+						' ' +
+						(entry.lesson.date ? String(entry.lesson.date).split('-').reverse().join('.') : '') +
+						', пара ' +
+						(entry.lesson.pair_no || '—') +
+						', группа ' +
+						(entry.lesson.group_name || '—') +
+						', «' +
+						(entry.lesson.subject_name || '—') +
+						'», ' +
+						(entry.lesson.teacher_name || '—') +
+						', каб. ' +
+						(entry.lesson.room_code || '—')
+				)
+			}
+			if (entry.other) {
+				parts.push(
+					'Конфликт с: группа ' +
+						(entry.other.group_name || '—') +
+						', «' +
+						(entry.other.subject_name || '—') +
+						'», ' +
+						(entry.other.teacher_name || '—') +
+						', каб. ' +
+						(entry.other.room_code || '—')
+				)
+			}
+			if (entry.allowed_rooms && entry.allowed_rooms.length) {
+				parts.push('Допустимые кабинеты: ' + entry.allowed_rooms.join(', '))
+			}
+			return parts.length ? '<div class="ads-conflict-detail">' + escapeHtml(parts.join(' · ')) + '</div>' : ''
+		}
 		function item(entry, warn) {
 			html +=
 				'<button type="button" class="button' +
 				(warn ? ' is-warn-item' : '') +
 				'" data-day="' +
-				entry.lesson.day_index +
+				(entry.lesson && entry.lesson.day_index) +
 				'" data-g="' +
-				entry.lesson.group_id +
+				(entry.lesson && entry.lesson.group_id) +
 				'" data-p="' +
-				entry.lesson.period_id +
+				(entry.lesson && entry.lesson.period_id) +
 				'">' +
 				escapeHtml(entry.message) +
+				detailBlock(entry) +
 				'</button>'
 		}
 		blocking.forEach(function (entry) {
@@ -1254,14 +1405,16 @@
 		})
 		html += '</div>'
 		host.innerHTML = html
-		host.querySelectorAll('button').forEach(function (btn) {
-			btn.addEventListener('click', function () {
-				state.dayIndex = Number(btn.getAttribute('data-day'))
-				state.focus = { g: btn.getAttribute('data-g'), p: btn.getAttribute('data-p') }
-				loadMatrix()
+		if (isEditor) {
+			host.querySelectorAll('button').forEach(function (btn) {
+				btn.addEventListener('click', function () {
+					state.dayIndex = Number(btn.getAttribute('data-day'))
+					state.focus = { g: btn.getAttribute('data-g'), p: btn.getAttribute('data-p') }
+					loadMatrix()
+				})
 			})
-		})
-		renderMatrix()
+			renderMatrix()
+		}
 	}
 
 	function renderEditor() {
@@ -1275,15 +1428,7 @@
 				'<option value="">— выберите неделю —</option>' +
 				(boot.weeks || [])
 					.map(function (w) {
-						return (
-							'<option value="' +
-							w.id +
-							'">' +
-							escapeHtml(w.week_start) +
-							(w.published_version_id ? ' (опубл.)' : '') +
-							(w.draft_version_id ? ' (черн.)' : '') +
-							'</option>'
-						)
+						return '<option value="' + w.id + '">' + escapeHtml(weekLabel(w)) + '</option>'
 					})
 					.join('')
 			toolbar.appendChild(el('label', null, 'Неделя'))
@@ -1522,140 +1667,388 @@
 				if (state.weekId) loadMatrix()
 			})
 			if (boot.weeks && boot.weeks.length) {
-				// Prefer current Monday week when present.
-				var today = new Date()
-				var day = (today.getDay() + 6) % 7
-				var monday = new Date(today)
-				monday.setDate(today.getDate() - day)
-				var y = monday.getFullYear()
-				var m = String(monday.getMonth() + 1).padStart(2, '0')
-				var d = String(monday.getDate()).padStart(2, '0')
-				var key = y + '-' + m + '-' + d
-				var preferred = boot.weeks.find(function (w) {
-					return w.week_start === key
-				}) || boot.weeks[boot.weeks.length - 1]
-				state.weekId = Number(preferred.id)
-				weekSelect.value = String(state.weekId)
-				loadMatrix()
+				state.weekId = preferWeekId(boot.weeks, boot.current_monday || '')
+				if (state.weekId) {
+					weekSelect.value = String(state.weekId)
+					loadMatrix()
+				}
 			}
 		})
 	}
 
 	function renderReplacements() {
 		var root = mount()
-		root.innerHTML = '<p class="ads-muted">Выберите опубликованную неделю и занятие.</p>'
+		root.innerHTML = '<p class="ads-muted">Оперативная замена сразу публикует новую версию недели. Внутренняя причина видна только сотрудникам и не попадает на публичные страницы.</p><div data-repl-app>Загрузка…</div>'
+		var app = root.querySelector('[data-repl-app]')
 		api('/admin/bootstrap').then(function (boot) {
-			var weekSelect = el('select')
-			weekSelect.innerHTML = (boot.weeks || [])
-				.filter(function (w) {
-					return w.published_version_id
-				})
-				.map(function (w) {
-					return '<option value="' + w.id + '">' + escapeHtml(w.week_start) + '</option>'
-				})
-				.join('')
-			var lessonSelect = el('select')
-			var typeSelect = el('select')
-			typeSelect.innerHTML =
-				'<option value="teacher">Преподаватель</option><option value="room">Кабинет</option><option value="subject">Дисциплина</option><option value="cancel">Отмена</option>'
-			var valueSelect = el('select')
-			var reason = el('input', { type: 'text', placeholder: 'Причина (необязательно)' })
-			var form = el('div', { className: 'ads-inline-form' })
-			form.appendChild(el('label', null, 'Неделя'))
-			form.appendChild(weekSelect)
-			form.appendChild(el('label', null, 'Занятие'))
-			form.appendChild(lessonSelect)
-			form.appendChild(el('label', null, 'Тип'))
-			form.appendChild(typeSelect)
-			form.appendChild(el('label', null, 'Новое значение'))
-			form.appendChild(valueSelect)
-			form.appendChild(reason)
-			form.appendChild(
-				el('button', {
-					className: 'button button-primary',
-					type: 'button',
-					onClick: function () {
-						var opt = lessonSelect.selectedOptions[0]
-						if (!opt) return notify('Нет занятия для замены.', 'warn')
-						var body = {
-							lesson_id: Number(opt.value),
-							day_index: Number(opt.dataset.day),
-							period_id: Number(opt.dataset.period),
-							group_id: Number(opt.dataset.group),
-							change_type: typeSelect.value,
-							reason: reason.value,
-						}
-						if (typeSelect.value === 'teacher') body.teacher_id = Number(valueSelect.value)
-						if (typeSelect.value === 'room') body.room_id = Number(valueSelect.value)
-						if (typeSelect.value === 'subject') body.subject_id = Number(valueSelect.value)
-						if (typeSelect.value === 'cancel') body.cancel = true
-						api('/admin/weeks/' + weekSelect.value + '/replace', { method: 'POST', body: body })
-							.then(function () {
-								notify('Замена опубликована и видна в расписании.', 'ok')
-								loadLessons()
-							})
-							.catch(function (e) {
-								notify(e.message, 'error')
-							})
-					},
-				}, 'Применить замену')
-			)
-			root.appendChild(form)
+			state.boot = boot
+			var weeks = (boot.weeks || []).filter(function (w) {
+				return w.published_version_id
+			})
+			var html =
+				'<div class="ads-repl-desk">' +
+				'<div class="ads-inline-form">' +
+				'<label>Неделя<select data-week>' +
+				weeks
+					.map(function (w) {
+						return '<option value="' + w.id + '">' + escapeHtml(weekLabel(w)) + '</option>'
+					})
+					.join('') +
+				'</select></label>' +
+				'<label>Дата<select data-day></select></label>' +
+				'<label>Группа<select data-group><option value="">—</option>' +
+				(boot.groups || [])
+					.filter(function (g) {
+						return Number(g.is_active)
+					})
+					.map(function (g) {
+						return '<option value="' + g.id + '">' + escapeHtml(g.name) + '</option>'
+					})
+					.join('') +
+				'</select></label>' +
+				'<label>Пара<select data-period></select></label>' +
+				'</div>' +
+				'<div class="ads-conflicts" data-current>Выберите занятие.</div>' +
+				'<div class="ads-inline-form">' +
+				'<label>Тип замены<select data-type><option value="teacher">Преподаватель</option><option value="room">Кабинет</option><option value="subject">Дисциплина</option><option value="cancel">Отмена занятия</option></select></label>' +
+				'</div>' +
+				'<div data-value-host></div>' +
+				'<label>Внутренняя причина (не публикуется)<textarea data-reason rows="2" placeholder="Например: болезнь преподавателя. Не показывается на сайте."></textarea></label>' +
+				'<div class="ads-conflicts" data-preview></div>' +
+				'<div class="ads-notes" data-repl-notes></div>' +
+				'<div data-conflict-host></div>' +
+				'<p><button type="button" class="button button-primary" data-apply>Применить замену</button></p>' +
+				'<h2>История замен</h2>' +
+				'<div class="ads-inline-form">' +
+				'<label>Фильтр недели<select data-hist-week><option value="">Все недели</option>' +
+				weeks
+					.map(function (w) {
+						return '<option value="' + w.id + '">' + escapeHtml(weekLabel(w)) + '</option>'
+					})
+					.join('') +
+				'</select></label>' +
+				'<label>Группа<select data-hist-group><option value="">Все</option>' +
+				(boot.groups || [])
+					.map(function (g) {
+						return '<option value="' + g.id + '">' + escapeHtml(g.name) + '</option>'
+					})
+					.join('') +
+				'</select></label>' +
+				'<label>Тип<select data-hist-type><option value="">Все</option><option value="teacher">Преподаватель</option><option value="room">Кабинет</option><option value="subject">Дисциплина</option><option value="cancel">Отмена</option></select></label>' +
+				'<button type="button" class="button" data-hist-reload>Обновить</button>' +
+				'</div>' +
+				'<div data-hist-table></div>' +
+				'</div>'
+			app.innerHTML = html
 
-			function fillValues() {
-				if (typeSelect.value === 'teacher') {
-					valueSelect.innerHTML = optionList(boot.teachers, 'id', 'full_name')
-				} else if (typeSelect.value === 'room') {
-					valueSelect.innerHTML = optionList(
-						boot.rooms.map(function (r) {
-							return { id: r.id, full_name: r.code }
-						}),
-						'id',
-						'full_name'
-					)
-				} else if (typeSelect.value === 'subject') {
-					valueSelect.innerHTML = optionList(boot.subjects, 'id', 'name')
-				} else {
-					valueSelect.innerHTML = '<option value="">—</option>'
+			var weekSelect = app.querySelector('[data-week]')
+			var daySelect = app.querySelector('[data-day]')
+			var groupSelect = app.querySelector('[data-group]')
+			var periodSelect = app.querySelector('[data-period]')
+			var typeSelect = app.querySelector('[data-type]')
+			var valueHost = app.querySelector('[data-value-host]')
+			var currentBox = app.querySelector('[data-current]')
+			var previewBox = app.querySelector('[data-preview]')
+			var notesBox = app.querySelector('[data-repl-notes]')
+			var conflictHost = app.querySelector('[data-conflict-host]')
+			var matrix = null
+			var currentLesson = null
+
+			var preferred = preferWeekId(weeks, boot.current_monday || '')
+			if (preferred) weekSelect.value = String(preferred)
+
+			function periods() {
+				return (matrix && matrix.periods) || boot.periods || []
+			}
+
+			function fillDays() {
+				var week = weeks.find(function (w) {
+					return String(w.id) === weekSelect.value
+				})
+				var count = week ? Number(week.days_count || 6) : 6
+				var start = week ? week.week_start : ''
+				daySelect.innerHTML = ''
+				for (var i = 0; i < count; i++) {
+					var date = start ? addDays(start, i) : ''
+					var label = dayName(i) + (date ? ' · ' + date.split('-').reverse().join('.') : '')
+					daySelect.innerHTML += '<option value="' + i + '">' + escapeHtml(label) + '</option>'
 				}
 			}
-			typeSelect.addEventListener('change', fillValues)
-			fillValues()
 
-			function loadLessons() {
-				if (!weekSelect.value) return
-				api('/admin/weeks/' + weekSelect.value + '/matrix?day_index=0').then(function (m) {
-					// Load all days' lessons from all_lessons.
-					lessonSelect.innerHTML = (m.all_lessons || [])
-						.filter(function (l) {
-							return l.status !== 'cancelled'
-						})
-						.map(function (l) {
-							var g = (boot.groups || []).find(function (x) {
-								return Number(x.id) === Number(l.group_id)
+			function fillPeriods() {
+				periodSelect.innerHTML = periods()
+					.map(function (p) {
+						return (
+							'<option value="' +
+							p.id +
+							'">' +
+							escapeHtml(String(p.pair_no) + ' · ' + String(p.start_time).slice(0, 5) + '–' + String(p.end_time).slice(0, 5)) +
+							'</option>'
+						)
+					})
+					.join('')
+			}
+
+			function loadMatrix() {
+				if (!weekSelect.value) return Promise.resolve()
+				return api('/admin/weeks/' + weekSelect.value + '/matrix?day_index=' + daySelect.value + '&source=published').then(
+					function (m) {
+						matrix = m
+						state.matrix = m
+						state.dayIndex = Number(daySelect.value)
+						fillPeriods()
+						refreshCurrent()
+						renderValuePicker()
+					}
+				)
+			}
+
+			function refreshCurrent() {
+				var lesson = (matrix && matrix.all_lessons ? matrix.all_lessons : []).find(function (l) {
+					return (
+						Number(l.day_index) === Number(daySelect.value) &&
+						Number(l.period_id) === Number(periodSelect.value) &&
+						Number(l.group_id) === Number(groupSelect.value)
+					)
+				})
+				currentLesson = lesson || null
+				if (!lesson) {
+					currentBox.textContent = 'На выбранных дате, группе и паре опубликованного занятия нет.'
+					previewBox.textContent = ''
+					notesBox.innerHTML = ''
+					return
+				}
+				var subj = (boot.subjects || []).find(function (s) {
+					return Number(s.id) === Number(lesson.subject_id)
+				})
+				var teacher = (boot.teachers || []).find(function (t) {
+					return Number(t.id) === Number(lesson.teacher_id)
+				})
+				var room = (boot.rooms || []).find(function (r) {
+					return Number(r.id) === Number(lesson.room_id)
+				})
+				currentBox.innerHTML =
+					'<strong>Текущее занятие</strong><br>' +
+					escapeHtml((subj && subj.name) || '—') +
+					'<br>Преподаватель: ' +
+					escapeHtml((teacher && teacher.full_name) || '—') +
+					'<br>Кабинет: ' +
+					escapeHtml((room && room.code) || '—') +
+					(lesson.status === 'cancelled' ? '<br><em>Уже отменено</em>' : '')
+				notesBox.innerHTML = notesHtml([
+					{ label: 'Группа', text: noteFor('groups', lesson.group_id) },
+					{ label: 'Дисциплина', text: noteFor('subjects', lesson.subject_id) },
+					{ label: 'Преподаватель', text: noteFor('teachers', lesson.teacher_id) },
+					{ label: 'Кабинет', text: noteFor('rooms', lesson.room_id) },
+				])
+				updatePreview()
+			}
+
+			function renderValuePicker() {
+				if (typeSelect.value === 'cancel') {
+					valueHost.innerHTML = '<p class="ads-muted">Занятие будет отмечено как отменённое в новой публикации.</p>'
+					updatePreview()
+					return
+				}
+				var field = typeSelect.value === 'teacher' ? 'teacher_id' : typeSelect.value === 'room' ? 'room_id' : 'subject_id'
+				var label = typeSelect.value === 'teacher' ? 'Новый преподаватель' : typeSelect.value === 'room' ? 'Новый кабинет' : 'Новая дисциплина'
+				var items =
+					typeSelect.value === 'teacher'
+						? (boot.teachers || []).map(function (t) {
+								return { id: t.id, label: t.full_name, is_active: t.is_active }
 							})
-							var s = (boot.subjects || []).find(function (x) {
-								return Number(x.id) === Number(l.subject_id)
+						: typeSelect.value === 'room'
+							? (boot.rooms || []).map(function (r) {
+									return { id: r.id, label: r.code + (r.name ? ' — ' + r.name : ''), is_active: r.is_active }
+								})
+							: (boot.subjects || []).map(function (s) {
+									return { id: s.id, label: s.name, is_active: s.is_active }
+								})
+				valueHost.innerHTML = pickerHtml(field, label)
+				var period = periods().find(function (p) {
+					return Number(p.id) === Number(periodSelect.value)
+				}) || { id: 0, start_time: '00:00', end_time: '00:00' }
+				var subjectId = currentLesson ? currentLesson.subject_id : 0
+				var subjectControl = null
+				if (field === 'room_id') {
+					// Fake subject control from current lesson.
+					subjectControl = { value: subjectId }
+				}
+				bindPicker(valueHost, field, items, period, currentLesson && currentLesson.id, subjectControl, currentLesson && currentLesson[field])
+				valueHost.querySelector('[data-f="' + field + '"]').addEventListener('change', updatePreview)
+				updatePreview()
+			}
+
+			function updatePreview() {
+				if (!currentLesson) {
+					previewBox.textContent = ''
+					return
+				}
+				var type = typeSelect.value
+				var text = 'Будет опубликовано: '
+				if (type === 'cancel') text += 'отмена занятия.'
+				else {
+					var select = valueHost.querySelector('select')
+					var opt = select && select.selectedOptions[0]
+					text += (type === 'teacher' ? 'преподаватель → ' : type === 'room' ? 'кабинет → ' : 'дисциплина → ') + ((opt && opt.textContent) || '—')
+				}
+				var week = weeks.find(function (w) {
+					return String(w.id) === weekSelect.value
+				})
+				if (week && week.draft_version_id) {
+					text += ' Внимание: у недели есть открытый черновик — он станет устаревшим.'
+				}
+				previewBox.textContent = text
+			}
+
+			function loadHistory() {
+				var q =
+					'/admin/replacements?week_id=' +
+					encodeURIComponent(app.querySelector('[data-hist-week]').value || '') +
+					'&group_id=' +
+					encodeURIComponent(app.querySelector('[data-hist-group]').value || '') +
+					'&change_type=' +
+					encodeURIComponent(app.querySelector('[data-hist-type]').value || '')
+				api(q).then(function (data) {
+					var rows = data.items || []
+					var table =
+						'<table class="ads-table"><thead><tr><th>Дата занятия</th><th>Группа</th><th>Пара</th><th>Дисциплина</th><th>Тип</th><th>Было</th><th>Стало</th><th>Причина</th><th>Кто</th><th>Когда</th><th></th></tr></thead><tbody>'
+					rows.forEach(function (row) {
+						table +=
+							'<tr><td>' +
+							escapeHtml(row.lesson_date ? row.lesson_date.split('-').reverse().join('.') : '—') +
+							'</td><td>' +
+							escapeHtml(row.group_name) +
+							'</td><td>' +
+							escapeHtml(String(row.pair_no || '—')) +
+							'</td><td>' +
+							escapeHtml(row.subject_name) +
+							'</td><td>' +
+							escapeHtml(row.change_type) +
+							'</td><td>' +
+							escapeHtml(row.was) +
+							'</td><td>' +
+							escapeHtml(row.became) +
+							'</td><td>' +
+							escapeHtml(row.reason || '') +
+							'</td><td>' +
+							escapeHtml(row.actor || '') +
+							'</td><td>' +
+							escapeHtml(row.created_at || '') +
+							'</td><td>'
+						if (row.can_undo) {
+							table += '<button type="button" class="button" data-undo="' + row.id + '" data-week="' + row.week_id + '">Отменить</button>'
+						}
+						table += '</td></tr>'
+					})
+					table += '</tbody></table>'
+					app.querySelector('[data-hist-table]').innerHTML = table
+					app.querySelectorAll('[data-undo]').forEach(function (btn) {
+						btn.addEventListener('click', function () {
+							var body = { change_log_id: Number(btn.getAttribute('data-undo')) }
+							var week = weeks.find(function (w) {
+								return String(w.id) === btn.getAttribute('data-week')
 							})
-							return (
-								'<option value="' +
-								l.id +
-								'" data-day="' +
-								l.day_index +
-								'" data-period="' +
-								l.period_id +
-								'" data-group="' +
-								l.group_id +
-								'">' +
-								escapeHtml(dayName(l.day_index) + ' · ' + ((g && g.name) || '') + ' · ' + ((s && s.name) || '')) +
-								'</option>'
-							)
+							if (week && week.draft_version_id) {
+								if (!confirm('У недели есть черновик. Отмена замены опубликует новую версию и сделает черновик устаревшим. Продолжить?')) return
+								body.ack_stale_draft = true
+							}
+							if (!confirm('Отменить замену? Будет создана новая публикация с прежними значениями.')) return
+							api('/admin/weeks/' + btn.getAttribute('data-week') + '/undo-replacement', { method: 'POST', body: body })
+								.then(function () {
+									notify('Отмена замены опубликована.', 'ok')
+									return loadMatrix().then(loadHistory)
+								})
+								.catch(function (e) {
+									var report = e.data && e.data.data && e.data.data.conflicts
+									if (report) {
+										state.report = report
+										showReport(root, report)
+									}
+									notify(e.message, 'error')
+								})
 						})
-						.join('')
+					})
 				})
 			}
-			weekSelect.addEventListener('change', loadLessons)
-			loadLessons()
+
+			app.querySelector('[data-apply]').addEventListener('click', function () {
+				if (!currentLesson) return notify('Выберите существующее занятие.', 'warn')
+				var body = {
+					lesson_id: Number(currentLesson.id),
+					day_index: Number(daySelect.value),
+					period_id: Number(periodSelect.value),
+					group_id: Number(groupSelect.value),
+					change_type: typeSelect.value,
+					reason: app.querySelector('[data-reason]').value,
+				}
+				if (typeSelect.value !== 'cancel') {
+					var select = valueHost.querySelector('select')
+					if (!select || !select.value) return notify('Выберите новое значение.', 'warn')
+					if (typeSelect.value === 'teacher') body.teacher_id = Number(select.value)
+					if (typeSelect.value === 'room') body.room_id = Number(select.value)
+					if (typeSelect.value === 'subject') body.subject_id = Number(select.value)
+				} else {
+					body.cancel = true
+				}
+				var week = weeks.find(function (w) {
+					return String(w.id) === weekSelect.value
+				})
+				function send(ack) {
+					if (ack) body.ack_stale_draft = true
+					api('/admin/weeks/' + weekSelect.value + '/replace', { method: 'POST', body: body })
+						.then(function (res) {
+							conflictHost.innerHTML = ''
+							var summary = res.public_summary
+								? summaryText(res.public_summary)
+								: 'Замена опубликована.'
+							notify(summary + (res.draft_stale ? ' Черновик недели теперь устарел.' : ''), 'ok')
+							return api('/admin/bootstrap').then(function (b2) {
+								state.boot = b2
+								weeks = (b2.weeks || []).filter(function (w) {
+									return w.published_version_id
+								})
+								return loadMatrix().then(loadHistory)
+							})
+						})
+						.catch(function (e) {
+							if (e.data && e.data.data && e.data.data.needs_ack_draft) {
+								if (confirm(e.message + '\n\nПодтвердить замену и устаревание черновика?')) send(true)
+								return
+							}
+							var report = e.data && e.data.data && e.data.data.conflicts
+							if (report) {
+								state.report = report
+								showReport(root, report)
+							}
+							notify(e.message, 'error')
+						})
+				}
+				send(false)
+			})
+
+			function summaryText(s) {
+				return 'Замена опубликована и видна публично: ' + (s.group || '') + ' · ' + (s.change || '') + ' · ' + (s.detail || '')
+			}
+
+			weekSelect.addEventListener('change', function () {
+				fillDays()
+				loadMatrix().then(loadHistory)
+			})
+			daySelect.addEventListener('change', loadMatrix)
+			groupSelect.addEventListener('change', refreshCurrent)
+			periodSelect.addEventListener('change', function () {
+				refreshCurrent()
+				renderValuePicker()
+			})
+			typeSelect.addEventListener('change', renderValuePicker)
+			app.querySelector('[data-hist-reload]').addEventListener('click', loadHistory)
+			;['hist-week', 'hist-group', 'hist-type'].forEach(function (name) {
+				app.querySelector('[data-' + name + ']').addEventListener('change', loadHistory)
+			})
+
+			fillDays()
+			loadMatrix().then(loadHistory)
 		})
 	}
 
@@ -1666,9 +2059,11 @@
 			var weekSelect = el('select')
 			weekSelect.innerHTML = (boot.weeks || [])
 				.map(function (w) {
-					return '<option value="' + w.id + '">' + escapeHtml(w.week_start) + '</option>'
+					return '<option value="' + w.id + '">' + escapeHtml(weekLabel(w)) + '</option>'
 				})
 				.join('')
+			var preferred = preferWeekId(boot.weeks || [], boot.current_monday || '')
+			if (preferred) weekSelect.value = String(preferred)
 			var host = el('div')
 			root.appendChild(weekSelect)
 			root.appendChild(host)
@@ -1741,27 +2136,32 @@
 			renderDirectory('groups', [
 				{ name: 'name', label: 'Название' },
 				{ name: 'code', label: 'Код' },
+				{ name: 'internal_note', label: 'Служебный комментарий', kind: 'note' },
 			])
 		else if (p === 'dir-teachers')
 			renderDirectory('teachers', [
 				{ name: 'full_name', label: 'ФИО' },
 				{ name: 'code', label: 'Код' },
+				{ name: 'internal_note', label: 'Служебный комментарий', kind: 'note' },
 			])
 		else if (p === 'dir-subjects')
 			renderDirectory('subjects', [
 				{ name: 'name', label: 'Название' },
 				{ name: 'code', label: 'Код' },
+				{ name: 'internal_note', label: 'Служебный комментарий', kind: 'note' },
 			])
 		else if (p === 'dir-rooms')
 			renderDirectory('rooms', [
 				{ name: 'code', label: 'Номер' },
 				{ name: 'name', label: 'Название' },
 				{ name: 'building_id', label: 'Корпус', kind: 'building' },
+				{ name: 'internal_note', label: 'Служебный комментарий', kind: 'note' },
 			])
 		else if (p === 'dir-buildings')
 			renderDirectory('buildings', [
 				{ name: 'name', label: 'Название' },
 				{ name: 'code', label: 'Код' },
+				{ name: 'internal_note', label: 'Служебный комментарий', kind: 'note' },
 			])
 		else if (p === 'periods') renderPeriods()
 		else if (p === 'calendar') renderCalendar()

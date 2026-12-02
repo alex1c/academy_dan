@@ -66,7 +66,39 @@ class ADS_DB {
 			}
 		}
 
+		// dbDelta is unreliable for nullable TEXT adds — ensure explicitly.
+		self::ensure_internal_note_columns();
+
 		update_option('ads_db_version', ADS_DB_VERSION, true);
+	}
+
+	/**
+	 * Staff-only free-text notes on directories and calendar objects.
+	 * Never copied into public DTOs or published snapshots.
+	 */
+	private static function ensure_internal_note_columns() {
+		global $wpdb;
+		$tables = array(
+			'buildings',
+			'rooms',
+			'teachers',
+			'groups',
+			'subjects',
+			'period_sets',
+			'periods',
+			'calendars',
+		);
+		foreach ($tables as $suffix) {
+			$table = self::table($suffix);
+			$exists = $wpdb->get_results($wpdb->prepare('SHOW COLUMNS FROM `' . $table . '` LIKE %s', 'internal_note'));
+			if (!$exists) {
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from controlled map.
+				$ok = $wpdb->query("ALTER TABLE `{$table}` ADD COLUMN internal_note TEXT NULL");
+				if (false === $ok) {
+					throw new RuntimeException('Failed to add internal_note on ' . $table . ': ' . $wpdb->last_error);
+				}
+			}
+		}
 	}
 
 	/**
@@ -101,6 +133,7 @@ class ADS_DB {
 				name VARCHAR(191) NOT NULL,
 				is_active TINYINT(1) NOT NULL DEFAULT 1,
 				sort INT NOT NULL DEFAULT 0,
+				internal_note TEXT NULL,
 				created_at DATETIME NOT NULL,
 				updated_at DATETIME NOT NULL,
 				PRIMARY KEY (id),
@@ -113,6 +146,7 @@ class ADS_DB {
 				code VARCHAR(64) NOT NULL,
 				name VARCHAR(191) NOT NULL DEFAULT '',
 				is_active TINYINT(1) NOT NULL DEFAULT 1,
+				internal_note TEXT NULL,
 				created_at DATETIME NOT NULL,
 				updated_at DATETIME NOT NULL,
 				PRIMARY KEY (id),
@@ -126,6 +160,7 @@ class ADS_DB {
 				code VARCHAR(64) NOT NULL,
 				full_name VARCHAR(191) NOT NULL,
 				is_active TINYINT(1) NOT NULL DEFAULT 1,
+				internal_note TEXT NULL,
 				created_at DATETIME NOT NULL,
 				updated_at DATETIME NOT NULL,
 				PRIMARY KEY (id),
@@ -139,6 +174,7 @@ class ADS_DB {
 				code VARCHAR(64) NOT NULL,
 				name VARCHAR(191) NOT NULL,
 				is_active TINYINT(1) NOT NULL DEFAULT 1,
+				internal_note TEXT NULL,
 				created_at DATETIME NOT NULL,
 				updated_at DATETIME NOT NULL,
 				PRIMARY KEY (id),
@@ -152,6 +188,7 @@ class ADS_DB {
 				code VARCHAR(64) NOT NULL,
 				name VARCHAR(191) NOT NULL,
 				is_active TINYINT(1) NOT NULL DEFAULT 1,
+				internal_note TEXT NULL,
 				created_at DATETIME NOT NULL,
 				updated_at DATETIME NOT NULL,
 				PRIMARY KEY (id),
@@ -175,6 +212,7 @@ class ADS_DB {
 				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 				name VARCHAR(191) NOT NULL,
 				is_default TINYINT(1) NOT NULL DEFAULT 0,
+				internal_note TEXT NULL,
 				created_at DATETIME NOT NULL,
 				updated_at DATETIME NOT NULL,
 				PRIMARY KEY (id)
@@ -186,6 +224,7 @@ class ADS_DB {
 				pair_no SMALLINT UNSIGNED NOT NULL,
 				start_time TIME NOT NULL,
 				end_time TIME NOT NULL,
+				internal_note TEXT NULL,
 				PRIMARY KEY (id),
 				UNIQUE KEY uq_period_pair (period_set_id, pair_no),
 				KEY idx_period_set (period_set_id)
@@ -196,6 +235,7 @@ class ADS_DB {
 				name VARCHAR(191) NOT NULL,
 				timezone VARCHAR(64) NOT NULL DEFAULT 'Europe/Moscow',
 				is_default TINYINT(1) NOT NULL DEFAULT 0,
+				internal_note TEXT NULL,
 				created_at DATETIME NOT NULL,
 				updated_at DATETIME NOT NULL,
 				PRIMARY KEY (id)

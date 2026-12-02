@@ -10,6 +10,16 @@ if (!defined('ABSPATH')) {
 	exit(1);
 }
 
+// Refuse to pollute the owner's working database unless explicitly allowed.
+// Prefer disposable WordPress / compose projects for automated schedule tests.
+if (getenv('ADS_ALLOW_WORKING_DB_TESTS') !== '1') {
+	fwrite(
+		STDERR,
+		"Refusing e2e-smoke on working DB. Use a disposable environment or set ADS_ALLOW_WORKING_DB_TESTS=1.\n"
+	);
+	exit(2);
+}
+
 function ads_e2e_assert($cond, $msg) {
 	if (!$cond) {
 		throw new RuntimeException('ASSERT FAIL: ' . $msg);

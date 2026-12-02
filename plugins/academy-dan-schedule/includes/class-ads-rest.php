@@ -155,6 +155,16 @@ class ADS_REST {
 			'callback' => array(__CLASS__, 'week_replace'),
 			'permission_callback' => $admin_repl,
 		));
+		register_rest_route($ns, '/admin/weeks/(?P<id>\d+)/undo-replacement', array(
+			'methods' => 'POST',
+			'callback' => array(__CLASS__, 'week_undo_replacement'),
+			'permission_callback' => $admin_repl,
+		));
+		register_rest_route($ns, '/admin/replacements', array(
+			'methods' => 'GET',
+			'callback' => array(__CLASS__, 'replacements_history'),
+			'permission_callback' => $admin_repl,
+		));
 		register_rest_route($ns, '/admin/weeks/(?P<id>\d+)/reset-draft', array(
 			'methods' => 'POST',
 			'callback' => array(__CLASS__, 'week_reset_draft'),
@@ -267,10 +277,22 @@ class ADS_REST {
 	 */
 	public static function admin_bootstrap() {
 		$calendar_id = ADS_Calendar::default_calendar_id();
+		$weeks = array();
+		foreach (ADS_Schedule::list_weeks($calendar_id) as $week) {
+			$item = (array) $week;
+			$days = ADS_Calendar::days_count_for_week((int) $week->calendar_id, $week->week_start);
+			$end = ADS_Calendar::date_for_day_index($week->week_start, max(0, $days - 1));
+			$item['days_count'] = $days;
+			$item['week_end'] = $end;
+			$item['range_label'] = wp_date('d.m.Y', strtotime($week->week_start)) . ' — ' . wp_date('d.m.Y', strtotime($end));
+			$weeks[] = $item;
+		}
 		return self::respond(
 			array(
 				'calendar_id' => $calendar_id,
 				'period_set_id' => ADS_Calendar::default_period_set_id(),
+				'today' => wp_date('Y-m-d'),
+				'current_monday' => ADS_Calendar::monday_of(wp_date('Y-m-d')),
 				'groups' => ADS_Directories::list_items('groups'),
 				'teachers' => ADS_Directories::list_items('teachers'),
 				'subjects' => ADS_Directories::list_items('subjects'),
@@ -278,7 +300,7 @@ class ADS_REST {
 				'buildings' => ADS_Directories::list_items('buildings'),
 				'subject_rooms' => self::all_subject_rooms(),
 				'availability' => self::all_availability(),
-				'weeks' => ADS_Schedule::list_weeks($calendar_id),
+				'weeks' => $weeks,
 				'periods' => ADS_Calendar::default_period_set_id()
 					? ADS_Calendar::periods_for_set(ADS_Calendar::default_period_set_id())
 					: array(),
@@ -356,7 +378,15 @@ class ADS_REST {
 				if ($code === '') {
 					$code = ADS_Directories::suggest_code('teachers', $name);
 				}
-				$id = ADS_Directories::create('teachers', array('code' => $code, 'full_name' => $name, 'is_active' => 1));
+				$id = ADS_Directories::create(
+					'teachers',
+					array(
+						'code' => $code,
+						'full_name' => $name,
+						'is_active' => 1,
+						'internal_note' => sanitize_textarea_field((string) ($p['internal_note'] ?? '')),
+					)
+				);
 			} elseif ($table === 'rooms') {
 				$code = sanitize_text_field($p['code'] ?? $p['name'] ?? '');
 				if ($code === '') {
@@ -374,6 +404,7 @@ class ADS_REST {
 						'code' => $code,
 						'name' => sanitize_text_field($p['name'] ?? $code),
 						'is_active' => 1,
+						'internal_note' => sanitize_textarea_field((string) ($p['internal_note'] ?? '')),
 					)
 				);
 			} elseif ($table === 'buildings') {
@@ -392,6 +423,7 @@ class ADS_REST {
 						'name' => $name,
 						'sort' => (int) ($p['sort'] ?? 0),
 						'is_active' => 1,
+						'internal_note' => sanitize_textarea_field((string) ($p['internal_note'] ?? '')),
 					)
 				);
 			} else {
@@ -403,7 +435,15 @@ class ADS_REST {
 				if ($code === '') {
 					$code = ADS_Directories::suggest_code($table, $name);
 				}
-				$id = ADS_Directories::create($table, array('code' => $code, 'name' => $name, 'is_active' => 1));
+				$id = ADS_Directories::create(
+					$table,
+					array(
+						'code' => $code,
+						'name' => $name,
+						'is_active' => 1,
+						'internal_note' => sanitize_textarea_field((string) ($p['internal_note'] ?? '')),
+					)
+				);
 				if ($table === 'subjects' && !empty($p['room_constraints']) && is_array($p['room_constraints'])) {
 					ADS_Directories::set_subject_rooms($id, $p['room_constraints']);
 				}
@@ -440,6 +480,9 @@ class ADS_REST {
 			}
 			if ($table === 'rooms' && isset($p['building_id'])) {
 				$data['building_id'] = (int) $p['building_id'];
+			}
+			if (array_key_exists('internal_note', $p)) {
+				$data['internal_note'] = sanitize_textarea_field((string) $p['internal_note']);
 			}
 			if ($data) {
 				ADS_Directories::update($table, $id, $data);
@@ -526,8 +569,14 @@ class ADS_REST {
 			return self::respond(ADS_Schedule::err('Неделя не найдена.', 404));
 		}
 		$day_index = (int) ($req->get_param('day_index') ?? 0);
+		$source = sanitize_key($req->get_param('source') ?? '');
 		$draft = $week->draft_version_id ? ADS_Schedule::get_version((int) $week->draft_version_id) : null;
-		$version_id = $draft ? (int) $draft->id : ($week->published_version_id ? (int) $week->published_version_id : 0);
+		// Operational replacements always read the published snapshot, not an open draft.
+		if ($source === 'published') {
+			$version_id = $week->published_version_id ? (int) $week->published_version_id : 0;
+		} else {
+			$version_id = $draft ? (int) $draft->id : ($week->published_version_id ? (int) $week->published_version_id : 0);
+		}
 		$lessons = $version_id ? ADS_Schedule::get_lessons($version_id) : array();
 		$day_lessons = array_values(
 			array_filter(
@@ -555,7 +604,7 @@ class ADS_REST {
 				'week' => $week,
 				'draft' => $draft,
 				'mode' => $draft ? 'draft' : ($week->published_version_id ? 'published' : 'empty'),
-				'range_label' => wp_date('d.m.Y', $start->getTimestamp()) . ' – ' . wp_date('d.m.Y', $end->getTimestamp()),
+				'range_label' => wp_date('d.m.Y', $start->getTimestamp()) . ' — ' . wp_date('d.m.Y', $end->getTimestamp()),
 				'published_version_id' => $week->published_version_id ? (int) $week->published_version_id : null,
 				'day_index' => $day_index,
 				'days_count' => $days_count,
@@ -645,6 +694,37 @@ class ADS_REST {
 	/**
 	 * @param WP_REST_Request $req Request.
 	 */
+	public static function week_undo_replacement($req) {
+		$p = $req->get_json_params();
+		return self::respond(
+			ADS_Schedule::undo_replacement(
+				self::route_int($req, 'id'),
+				(int) ($p['change_log_id'] ?? 0),
+				!empty($p['ack_stale_draft'])
+			)
+		);
+	}
+
+	/**
+	 * @param WP_REST_Request $req Request.
+	 */
+	public static function replacements_history($req) {
+		return self::respond(
+			array(
+				'items' => ADS_Schedule::list_replacements(
+					array(
+						'week_id' => (int) ($req->get_param('week_id') ?: 0),
+						'group_id' => (int) ($req->get_param('group_id') ?: 0),
+						'change_type' => sanitize_key($req->get_param('change_type') ?? ''),
+					)
+				),
+			)
+		);
+	}
+
+	/**
+	 * @param WP_REST_Request $req Request.
+	 */
 	public static function week_reset_draft($req) {
 		return self::respond(ADS_Schedule::reset_draft_from_published(self::route_int($req, 'id')));
 	}
@@ -686,10 +766,21 @@ class ADS_REST {
 	 * Periods GET.
 	 */
 	public static function periods_get() {
+		global $wpdb;
 		$set_id = ADS_Calendar::default_period_set_id();
+		$set_note = '';
+		if ($set_id) {
+			$set_note = (string) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT internal_note FROM ' . ADS_DB::table('period_sets') . ' WHERE id = %d',
+					$set_id
+				)
+			);
+		}
 		return self::respond(
 			array(
 				'period_set_id' => $set_id,
+				'period_set_note' => $set_note,
 				'periods' => $set_id ? ADS_Calendar::periods_for_set($set_id) : array(),
 			)
 		);
@@ -747,6 +838,7 @@ class ADS_REST {
 					'pair_no' => $pair,
 					'start_time' => strlen($start) === 5 ? $start . ':00' : $start,
 					'end_time' => strlen($end) === 5 ? $end . ':00' : $end,
+					'internal_note' => sanitize_textarea_field((string) ($row['internal_note'] ?? '')),
 				);
 			}
 			usort(
@@ -762,6 +854,16 @@ class ADS_REST {
 				}
 				$prev_end = $row['end_time'];
 			}
+			if (array_key_exists('period_set_note', $p) && $set_id) {
+				$wpdb->update(
+					ADS_DB::table('period_sets'),
+					array(
+						'internal_note' => sanitize_textarea_field((string) $p['period_set_note']),
+						'updated_at' => $now,
+					),
+					array('id' => $set_id)
+				);
+			}
 			$keep = array();
 			$ptable = ADS_DB::table('periods');
 			foreach ($normalized as $row) {
@@ -772,6 +874,7 @@ class ADS_REST {
 							'pair_no' => $row['pair_no'],
 							'start_time' => $row['start_time'],
 							'end_time' => $row['end_time'],
+							'internal_note' => $row['internal_note'],
 						),
 						array('id' => $row['id'], 'period_set_id' => $set_id)
 					);
@@ -787,6 +890,7 @@ class ADS_REST {
 							'pair_no' => $row['pair_no'],
 							'start_time' => $row['start_time'],
 							'end_time' => $row['end_time'],
+							'internal_note' => $row['internal_note'],
 						)
 					);
 					if (false === $ok) {
@@ -808,9 +912,16 @@ class ADS_REST {
 				$wpdb->delete($ptable, array('id' => (int) $ex->id), array('%d'));
 			}
 			ADS_Calendar::assert_period_set_valid($set_id);
+			$set_note = (string) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT internal_note FROM ' . ADS_DB::table('period_sets') . ' WHERE id = %d',
+					$set_id
+				)
+			);
 			return self::respond(
 				array(
 					'period_set_id' => $set_id,
+					'period_set_note' => $set_note,
 					'periods' => ADS_Calendar::periods_for_set($set_id),
 				)
 			);
@@ -902,11 +1013,24 @@ class ADS_REST {
 				$id = ADS_Calendar::default_calendar_id();
 			}
 			if (isset($p['name']) && $p['name'] !== '' && empty($p['create'])) {
+				$cal_update = array(
+					'name' => sanitize_text_field($p['name']),
+					'timezone' => sanitize_text_field($p['timezone'] ?? (wp_timezone_string() ?: 'Europe/Moscow')),
+					'updated_at' => $now,
+				);
+				if (array_key_exists('internal_note', $p)) {
+					$cal_update['internal_note'] = sanitize_textarea_field((string) $p['internal_note']);
+				}
+				$wpdb->update(
+					ADS_DB::table('calendars'),
+					$cal_update,
+					array('id' => $id)
+				);
+			} elseif (array_key_exists('internal_note', $p) && $id) {
 				$wpdb->update(
 					ADS_DB::table('calendars'),
 					array(
-						'name' => sanitize_text_field($p['name']),
-						'timezone' => sanitize_text_field($p['timezone'] ?? (wp_timezone_string() ?: 'Europe/Moscow')),
+						'internal_note' => sanitize_textarea_field((string) $p['internal_note']),
 						'updated_at' => $now,
 					),
 					array('id' => $id)

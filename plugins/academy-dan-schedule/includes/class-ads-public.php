@@ -67,7 +67,13 @@ class ADS_Public {
 	}
 
 	/**
-	 * Recent replacement operations from change_log on published versions.
+	 * Recent replacement operations for weeks that still have a live publication.
+	 *
+	 * Includes archived replacement versions: each successful replacement archives
+	 * the previous publication, so limiting to status=published would hide prior
+	 * operational cards from the homepage after the next replacement.
+	 *
+	 * Never includes internal reasons from change_log.
 	 *
 	 * @return array<int,array<string,string>>
 	 */
@@ -75,13 +81,18 @@ class ADS_Public {
 		global $wpdb;
 		$clog = ADS_DB::table('change_log');
 		$ver = ADS_DB::table('schedule_versions');
+		$weeks = ADS_DB::table('weeks');
 		$rows = $wpdb->get_results(
-			"SELECT c.*, v.published_at, v.week_id
+			"SELECT c.*, v.published_at, v.week_id, v.status AS version_status
 			FROM {$clog} c
 			INNER JOIN {$ver} v ON v.id = c.version_id
-			WHERE c.operation_type = 'replacement' AND v.status = 'published'
+			INNER JOIN {$weeks} w ON w.id = v.week_id
+			WHERE c.operation_type = 'replacement'
+				AND w.published_version_id IS NOT NULL
+				AND v.status IN ('published', 'archived')
+				AND v.operation_type = 'replacement'
 			ORDER BY c.created_at DESC
-			LIMIT 20"
+			LIMIT 40"
 		);
 		$out = array();
 		$weekday = array();
@@ -136,6 +147,9 @@ class ADS_Public {
 				'detail' => $detail,
 				'url' => home_url('/raspisanie/'),
 			);
+			if (count($out) >= 20) {
+				break;
+			}
 		}
 		return $out;
 	}
@@ -287,7 +301,7 @@ class ADS_Public {
 				'start' => $week->week_start,
 				'end' => $end_dt->format('Y-m-d'),
 				'today' => $today,
-				'range_label' => wp_date('d.m.Y', strtotime($week->week_start)) . ' – ' . wp_date('d.m.Y', strtotime($end_dt->format('Y-m-d'))),
+				'range_label' => wp_date('d.m.Y', strtotime($week->week_start)) . ' — ' . wp_date('d.m.Y', strtotime($end_dt->format('Y-m-d'))),
 				'days' => $days,
 			);
 		}

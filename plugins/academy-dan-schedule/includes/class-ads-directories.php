@@ -32,10 +32,11 @@ class ADS_Directories {
 		if (!empty($args['search'])) {
 			$like = '%' . $wpdb->esc_like($args['search']) . '%';
 			if ($table_suffix === 'teachers') {
-				$where[] = '(full_name LIKE %s OR code LIKE %s)';
+				$where[] = '(full_name LIKE %s OR code LIKE %s OR internal_note LIKE %s)';
 			} else {
-				$where[] = '(name LIKE %s OR code LIKE %s)';
+				$where[] = '(name LIKE %s OR code LIKE %s OR internal_note LIKE %s)';
 			}
+			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
 		}
