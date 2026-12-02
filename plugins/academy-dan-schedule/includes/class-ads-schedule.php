@@ -334,7 +334,13 @@ class ADS_Schedule {
 				}
 
 				$table = ADS_DB::table('lessons');
-				$existing_id = isset($lesson['id']) ? (int) $lesson['id'] : 0;
+				$existing_id = 0;
+				if (!empty($lesson['lesson_id'])) {
+					$existing_id = (int) $lesson['lesson_id'];
+				} elseif (!empty($lesson['id'])) {
+					// Legacy body key. Must not be read as the week id.
+					$existing_id = (int) $lesson['id'];
+				}
 				if (!$existing_id) {
 					$existing_id = (int) $wpdb->get_var(
 						$wpdb->prepare(
@@ -603,7 +609,8 @@ class ADS_Schedule {
 					)
 				);
 				// After copy, ids change — locate by slot key from change.
-				if (!$lesson && !empty($change['day_index'])) {
+				// day_index 0 is Monday — empty() would skip it.
+				if (!$lesson && array_key_exists('day_index', $change) && $change['day_index'] !== '' && $change['day_index'] !== null) {
 					$lesson = $wpdb->get_row(
 						$wpdb->prepare(
 							"SELECT * FROM {$ltable}
@@ -668,6 +675,26 @@ class ADS_Schedule {
 				}
 				if (!$update) {
 					return self::err('Не указаны изменения для замены.');
+				}
+				$note_by_type = array(
+					'teacher' => 'replace:teacher',
+					'room' => 'replace:room',
+					'subject' => 'replace:subject',
+					'cancel' => 'replace:cancel',
+				);
+				$update['note'] = $note_by_type[$type] ?? 'replace:other';
+				$same = true;
+				foreach ($update as $field => $value) {
+					$current = $lesson->{$field} ?? null;
+					if ((string) $current !== (string) $value) {
+						$same = false;
+						break;
+					}
+				}
+				if ($same) {
+					$wpdb->delete($ltable, array('version_id' => $new_id), array('%d'));
+					$wpdb->delete($vtable, array('id' => $new_id), array('%d'));
+					return self::err('Замена не меняет занятие.');
 				}
 				$u = $wpdb->update($ltable, $update, array('id' => (int) $lesson->id));
 				if (false === $u) {

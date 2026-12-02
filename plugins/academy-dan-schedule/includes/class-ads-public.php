@@ -79,7 +79,7 @@ class ADS_Public {
 			"SELECT c.*, v.published_at, v.week_id
 			FROM {$clog} c
 			INNER JOIN {$ver} v ON v.id = c.version_id
-			WHERE c.operation_type = 'replacement' AND v.status IN ('published','archived')
+			WHERE c.operation_type = 'replacement' AND v.status = 'published'
 			ORDER BY c.created_at DESC
 			LIMIT 20"
 		);
@@ -91,10 +91,15 @@ class ADS_Public {
 			$snap = ADS_Schedule::get_snapshot((int) $row->version_id);
 			$group_name = '';
 			$pair = '';
-			$detail = $row->reason ?: 'Изменение в расписании';
+			$detail = '';
 			$date = $row->created_at ? wp_date('d.m.Y', strtotime($row->created_at . ' UTC')) : '';
+			$change = '';
+			$note = is_array($after) ? (string) ($after['note'] ?? '') : '';
 
-			if ($snap && !empty($after['day_index'])) {
+			// day_index 0 (Monday) is valid — do not use empty().
+			// Skip rows that do not identify a real lesson change so a reason-only
+			// log cannot surface as a generic «Замена» card.
+			if ($snap && is_array($after) && array_key_exists('day_index', $after)) {
 				foreach ($snap['lessons'] as $lesson) {
 					if ((int) $lesson['day_index'] === (int) $after['day_index']
 						&& (int) $lesson['period_id'] === (int) ($after['period_id'] ?? 0)
@@ -103,27 +108,25 @@ class ADS_Public {
 						$group_name = $lesson['group_name'];
 						$pair = (string) $lesson['pair_no'];
 						$date = wp_date('d.m.Y', strtotime($lesson['date']));
-						if (($after['status'] ?? '') === 'cancelled') {
+						if (($after['status'] ?? '') === 'cancelled' || $note === 'replace:cancel') {
 							$detail = $lesson['subject_name'] . ' — отмена занятия';
 							$change = 'Отмена занятия';
-						} elseif (isset($after['teacher_id']) && (int) $after['teacher_id'] !== (int) ($before['teacher_id'] ?? 0)) {
-							$detail = $lesson['subject_name'] . ' — преподаватель: ' . $lesson['teacher_name'];
-							$change = 'Замена преподавателя';
-						} elseif (isset($after['room_id']) && (int) $after['room_id'] !== (int) ($before['room_id'] ?? 0)) {
+						} elseif ($note === 'replace:room' || (isset($after['room_id']) && (int) $after['room_id'] !== (int) ($before['room_id'] ?? 0))) {
 							$detail = $lesson['subject_name'] . ' — кабинет: ' . $lesson['room_code'];
 							$change = 'Замена кабинета';
-						} elseif (isset($after['subject_id']) && (int) $after['subject_id'] !== (int) ($before['subject_id'] ?? 0)) {
+						} elseif ($note === 'replace:subject' || (isset($after['subject_id']) && (int) $after['subject_id'] !== (int) ($before['subject_id'] ?? 0))) {
 							$detail = 'Дисциплина: ' . $lesson['subject_name'];
 							$change = 'Замена дисциплины';
-						} else {
-							$change = 'Замена';
+						} elseif ($note === 'replace:teacher' || (isset($after['teacher_id']) && (int) $after['teacher_id'] !== (int) ($before['teacher_id'] ?? 0))) {
+							$detail = $lesson['subject_name'] . ' — преподаватель: ' . $lesson['teacher_name'];
+							$change = 'Замена преподавателя';
 						}
 						break;
 					}
 				}
 			}
-			if (!isset($change)) {
-				$change = 'Замена';
+			if ($change === '' || $group_name === '') {
+				continue;
 			}
 			$out[] = array(
 				'date' => $date,
@@ -191,6 +194,32 @@ class ADS_Public {
 			$tz = wp_timezone();
 			$end_dt = date_create($week->week_start, $tz);
 			$end_dt->modify('+' . max(0, $days_count - 1) . ' days');
+			$change_marks = array();
+			global $wpdb;
+			$change_rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT before_json, after_json FROM ' . ADS_DB::table('change_log') . ' WHERE version_id = %d AND operation_type = %s',
+					(int) $ver->id,
+					'replacement'
+				)
+			);
+			foreach ((array) $change_rows as $change_row) {
+				$after_change = $change_row->after_json ? json_decode($change_row->after_json, true) : null;
+				$before_change = $change_row->before_json ? json_decode($change_row->before_json, true) : array();
+				if (!is_array($after_change) || !array_key_exists('day_index', $after_change)) {
+					continue;
+				}
+				$key = (int) $after_change['day_index'] . ':' . (int) ($after_change['period_id'] ?? 0) . ':' . (int) ($after_change['group_id'] ?? 0);
+				if (($after_change['status'] ?? '') === 'cancelled' || (($after_change['note'] ?? '') === 'replace:cancel')) {
+					$change_marks[$key] = 'cancel';
+				} elseif ((int) ($after_change['room_id'] ?? 0) !== (int) ($before_change['room_id'] ?? 0)) {
+					$change_marks[$key] = 'room';
+				} elseif ((int) ($after_change['subject_id'] ?? 0) !== (int) ($before_change['subject_id'] ?? 0)) {
+					$change_marks[$key] = 'subject';
+				} else {
+					$change_marks[$key] = 'teacher';
+				}
+			}
 			$day_names = array('Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс');
 			$day_full = array('Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье');
 			$days = array();
@@ -205,13 +234,30 @@ class ADS_Public {
 					}
 					$status = 'normal';
 					$status_label = '';
-					if (($lesson['status'] ?? '') === 'cancelled') {
+					$mark_key = (int) $lesson['day_index'] . ':' . (int) $lesson['period_id'] . ':' . (int) $lesson['group_id'];
+					$mark = $change_marks[$mark_key] ?? '';
+					$note = (string) ($lesson['note'] ?? '');
+					if ($mark === 'room' && !str_starts_with($note, 'replace:')) {
+						$note = 'replace:room';
+					} elseif ($mark === 'subject' && !str_starts_with($note, 'replace:')) {
+						$note = 'replace:subject';
+					} elseif ($mark === 'teacher' && !str_starts_with($note, 'replace:')) {
+						$note = 'replace:teacher';
+					} elseif ($mark === 'cancel') {
+						$note = 'replace:cancel';
+					}
+					if (($lesson['status'] ?? '') === 'cancelled' || $note === 'replace:cancel') {
 						$status = 'cancel';
 						$status_label = 'Отмена занятия';
-					}
-					if (!empty($lesson['note']) && str_starts_with($lesson['note'], 'replace:')) {
+					} elseif ($note === 'replace:room') {
+						$status = 'replace_room';
+						$status_label = 'Замена кабинета';
+					} elseif ($note === 'replace:subject') {
 						$status = 'replace_teacher';
-						$status_label = 'Замена';
+						$status_label = 'Замена дисциплины';
+					} elseif ($note === 'replace:teacher' || str_starts_with($note, 'replace:')) {
+						$status = 'replace_teacher';
+						$status_label = 'Замена преподавателя';
 					}
 					$lessons[] = array(
 						'pair' => (int) $lesson['pair_no'],
@@ -249,8 +295,8 @@ class ADS_Public {
 		self::annotate_replacement_statuses($weeks_out);
 
 		$notice = empty($weeks_out)
-			? 'Опубликованное расписание пока отсутствует.'
-			: 'Расписание опубликовано. Данные берутся из актуальной версии.';
+			? 'На выбранный период опубликованное расписание пока отсутствует.'
+			: '';
 
 		$week_id = isset($args['week']) ? sanitize_text_field((string) $args['week']) : '';
 		if ($week_id === '') {

@@ -197,6 +197,20 @@ class ADS_REST {
 	}
 
 	/**
+	 * Route parameter from the URL only.
+	 *
+	 * WordPress reads JSON body before URL params, so a body field named "id"
+	 * (lesson id) would otherwise replace the week id from the route.
+	 *
+	 * @param WP_REST_Request $req Request.
+	 * @param string          $key Route key.
+	 */
+	public static function route_int($req, $key) {
+		$url = $req->get_url_params();
+		return isset($url[$key]) ? (int) $url[$key] : 0;
+	}
+
+	/**
 	 * @param mixed $result Result or WP_Error.
 	 * @return WP_REST_Response|WP_Error
 	 */
@@ -382,7 +396,7 @@ class ADS_REST {
 			return self::respond(ADS_Schedule::err('Неизвестный справочник.', 404));
 		}
 		$p = $req->get_json_params();
-		$id = (int) $req['id'];
+		$id = self::route_int($req, 'id');
 		try {
 			$data = array();
 			if ($table === 'teachers' && isset($p['full_name'])) {
@@ -421,7 +435,7 @@ class ADS_REST {
 			return self::respond(ADS_Schedule::err('Неизвестный справочник.', 404));
 		}
 		try {
-			ADS_Directories::deactivate($table, (int) $req['id'], false);
+			ADS_Directories::deactivate($table, self::route_int($req, 'id'), false);
 			return self::respond(array('ok' => true));
 		} catch (Throwable $e) {
 			return self::respond(ADS_Schedule::err($e->getMessage(), 500));
@@ -465,7 +479,7 @@ class ADS_REST {
 	 * @param WP_REST_Request $req Request.
 	 */
 	public static function week_ensure_draft($req) {
-		$result = ADS_Schedule::ensure_draft((int) $req['id'], null, 'create');
+		$result = ADS_Schedule::ensure_draft(self::route_int($req, 'id'), null, 'create');
 		return self::respond(is_wp_error($result) ? $result : array('draft' => $result));
 	}
 
@@ -475,7 +489,7 @@ class ADS_REST {
 	 * @param WP_REST_Request $req Request.
 	 */
 	public static function week_matrix($req) {
-		$week = ADS_Schedule::get_week((int) $req['id']);
+		$week = ADS_Schedule::get_week(self::route_int($req, 'id'));
 		if (!$week) {
 			return self::respond(ADS_Schedule::err('Неделя не найдена.', 404));
 		}
@@ -492,10 +506,24 @@ class ADS_REST {
 			)
 		);
 		$days_count = ADS_Calendar::days_count_for_week((int) $week->calendar_id, $week->week_start);
+		$published_day = array();
+		if ($week->published_version_id) {
+			foreach (ADS_Schedule::get_lessons((int) $week->published_version_id) as $published_lesson) {
+				if ((int) $published_lesson->day_index === $day_index) {
+					$published_day[] = $published_lesson;
+				}
+			}
+		}
+		$tz = wp_timezone();
+		$start = date_create($week->week_start, $tz);
+		$end = date_create($week->week_start, $tz);
+		$end->modify('+' . max(0, $days_count - 1) . ' days');
 		return self::respond(
 			array(
 				'week' => $week,
 				'draft' => $draft,
+				'mode' => $draft ? 'draft' : ($week->published_version_id ? 'published' : 'empty'),
+				'range_label' => wp_date('d.m.Y', $start->getTimestamp()) . ' – ' . wp_date('d.m.Y', $end->getTimestamp()),
 				'published_version_id' => $week->published_version_id ? (int) $week->published_version_id : null,
 				'day_index' => $day_index,
 				'days_count' => $days_count,
@@ -503,6 +531,7 @@ class ADS_REST {
 				'periods' => ADS_Calendar::periods_for_set((int) $week->period_set_id),
 				'groups' => ADS_Directories::list_items('groups', array('active_only' => true)),
 				'lessons' => $day_lessons,
+				'published_lessons' => $published_day,
 				'all_lessons' => $lessons,
 				'revision' => $draft ? (int) $draft->revision : null,
 				'stale_draft' => $draft && ((int) $draft->source_published_version_id !== (int) $week->published_version_id)
@@ -517,7 +546,7 @@ class ADS_REST {
 	public static function week_upsert_lesson($req) {
 		$p = $req->get_json_params();
 		$rev = (int) ($p['revision'] ?? 0);
-		return self::respond(ADS_Schedule::upsert_lesson((int) $req['id'], $rev, $p));
+		return self::respond(ADS_Schedule::upsert_lesson(self::route_int($req, 'id'), $rev, $p));
 	}
 
 	/**
@@ -526,14 +555,14 @@ class ADS_REST {
 	public static function week_delete_lesson($req) {
 		$p = $req->get_json_params();
 		$rev = (int) ($p['revision'] ?? $req->get_param('revision') ?? 0);
-		return self::respond(ADS_Schedule::delete_lesson((int) $req['id'], $rev, (int) $req['lesson_id']));
+		return self::respond(ADS_Schedule::delete_lesson(self::route_int($req, 'id'), $rev, (int) $req['lesson_id']));
 	}
 
 	/**
 	 * @param WP_REST_Request $req Request.
 	 */
 	public static function week_validate($req) {
-		$week = ADS_Schedule::get_week((int) $req['id']);
+		$week = ADS_Schedule::get_week(self::route_int($req, 'id'));
 		if (!$week || !$week->draft_version_id) {
 			return self::respond(ADS_Schedule::err('Нет черновика для проверки.'));
 		}
@@ -545,7 +574,7 @@ class ADS_REST {
 	 */
 	public static function week_publish($req) {
 		$p = $req->get_json_params();
-		return self::respond(ADS_Schedule::publish((int) $req['id'], (int) ($p['revision'] ?? 0)));
+		return self::respond(ADS_Schedule::publish(self::route_int($req, 'id'), (int) ($p['revision'] ?? 0)));
 	}
 
 	/**
@@ -566,7 +595,7 @@ class ADS_REST {
 		}
 		return self::respond(
 			ADS_Schedule::copy_week(
-				(int) $req['id'],
+				self::route_int($req, 'id'),
 				$target,
 				!empty($p['overwrite_draft']),
 				isset($p['drop_day_indexes']) && is_array($p['drop_day_indexes']) ? $p['drop_day_indexes'] : array()
@@ -578,21 +607,21 @@ class ADS_REST {
 	 * @param WP_REST_Request $req Request.
 	 */
 	public static function week_replace($req) {
-		return self::respond(ADS_Schedule::apply_replacement((int) $req['id'], $req->get_json_params()));
+		return self::respond(ADS_Schedule::apply_replacement(self::route_int($req, 'id'), $req->get_json_params()));
 	}
 
 	/**
 	 * @param WP_REST_Request $req Request.
 	 */
 	public static function week_reset_draft($req) {
-		return self::respond(ADS_Schedule::reset_draft_from_published((int) $req['id']));
+		return self::respond(ADS_Schedule::reset_draft_from_published(self::route_int($req, 'id')));
 	}
 
 	/**
 	 * @param WP_REST_Request $req Request.
 	 */
 	public static function week_history($req) {
-		$week_id = (int) $req['id'];
+		$week_id = self::route_int($req, 'id');
 		$versions = ADS_Schedule::list_versions($week_id);
 		$with_snap = array();
 		foreach ($versions as $v) {
@@ -614,7 +643,7 @@ class ADS_REST {
 		$p = $req->get_json_params();
 		return self::respond(
 			ADS_Schedule::restore_to_draft(
-				(int) $req['id'],
+				self::route_int($req, 'id'),
 				(int) ($p['version_id'] ?? 0),
 				!empty($p['overwrite_draft'])
 			)

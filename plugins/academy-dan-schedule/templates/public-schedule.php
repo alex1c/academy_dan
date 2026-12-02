@@ -11,9 +11,11 @@ if (!defined('ABSPATH')) {
 }
 ?>
 <div class="ad-schedule" data-ad-schedule>
-	<div class="ad-alert <?php echo empty($payload['weeks']) ? 'ad-alert--empty' : 'ad-alert--info'; ?>" role="note" data-ad-schedule-notice>
-		<?php echo esc_html($payload['notice']); ?>
-	</div>
+	<?php if (!empty($payload['notice'])) : ?>
+		<div class="ad-alert ad-alert--empty" role="status" data-ad-schedule-notice>
+			<?php echo esc_html($payload['notice']); ?>
+		</div>
+	<?php endif; ?>
 
 	<div class="ad-schedule-toolbar">
 		<div class="ad-schedule-toolbar__row ad-schedule-toolbar__row--main">

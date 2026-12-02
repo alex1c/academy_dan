@@ -99,6 +99,25 @@
 		return ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][i] || String(i)
 	}
 
+	function notify(text, kind) {
+		var root = mount()
+		if (!root) return
+		statusBox(root, text, kind || 'error')
+	}
+
+	function busyIds(periodId, field, ignoreLessonId) {
+		var busy = {}
+		var lessons = (state.matrix && state.matrix.all_lessons) || []
+		lessons.forEach(function (lesson) {
+			if (Number(lesson.day_index) !== Number(state.dayIndex)) return
+			if (Number(lesson.period_id) !== Number(periodId)) return
+			if (lesson.status === 'cancelled') return
+			if (ignoreLessonId && Number(lesson.id) === Number(ignoreLessonId)) return
+			busy[Number(lesson[field])] = true
+		})
+		return busy
+	}
+
 	/* ---------- Directory panels ---------- */
 	function renderDirectory(type, title, fields) {
 		var root = mount()
@@ -144,7 +163,7 @@
 						api('/admin/directories/' + type + '/' + btn.getAttribute('data-deact'), { method: 'DELETE' })
 							.then(load)
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 							})
 					})
 				})
@@ -166,7 +185,7 @@
 					load()
 				})
 				.catch(function (e) {
-					alert(e.message)
+					notify(e.message, 'error')
 				})
 		})
 		search.addEventListener('input', load)
@@ -230,10 +249,10 @@
 							body: { period_set_id: data.period_set_id, periods: rows },
 						})
 							.then(function () {
-								alert('Сетка сохранена')
+								notify('Сетка времени сохранена.', 'ok')
 							})
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 							})
 					},
 				}, 'Сохранить')
@@ -253,10 +272,10 @@
 					api('/admin/calendar', { method: 'POST', body: { ensure_demo_rules: true } })
 						.then(function (data) {
 							root.querySelector('[data-rules]').textContent = JSON.stringify(data.rules, null, 2)
-							alert('Правила месяцев сохранены (сен/май — 5 дней, остальные — 6).')
+							notify('Правила месяцев сохранены: сентябрь и май — 5 дней, остальные — 6.', 'ok')
 						})
 						.catch(function (e) {
-							alert(e.message)
+							notify(e.message, 'error')
 						})
 				},
 			}, 'Применить демо-правила академии (5/6 дней)')
@@ -274,9 +293,104 @@
 		state.drawer = null
 	}
 
+	function pickerHtml(field, label, items, selectedId, busy) {
+		var options = items
+			.map(function (item) {
+				var id = Number(item.id)
+				var taken = !!busy[id] && id !== Number(selectedId)
+				var sel = Number(selectedId) === id ? ' selected' : ''
+				var text = item.label + (taken ? ' — занят' : '')
+				return (
+					'<option value="' +
+					id +
+					'" data-label="' +
+					escapeHtml(item.label).toLowerCase() +
+					'" data-busy="' +
+					(taken ? '1' : '0') +
+					'"' +
+					sel +
+					'>' +
+					escapeHtml(text) +
+					'</option>'
+				)
+			})
+			.join('')
+		var freeToggle =
+			field === 'subject_id'
+				? ''
+				: '<label class="ads-picker__tools"><input type="checkbox" data-free="' +
+					field +
+					'"> Только свободные</label>'
+		return (
+			'<div class="ads-picker" data-picker="' +
+			field +
+			'"><label>' +
+			escapeHtml(label) +
+			'<input type="search" data-search="' +
+			field +
+			'" placeholder="Поиск по названию"></label>' +
+			freeToggle +
+			'<select data-f="' +
+			field +
+			'" size="6">' +
+			options +
+			'</select><p class="ads-occ" data-occ="' +
+			field +
+			'"></p></div>'
+		)
+	}
+
+	function bindPicker(drawer, field) {
+		var search = drawer.querySelector('[data-search="' + field + '"]')
+		var select = drawer.querySelector('[data-f="' + field + '"]')
+		var free = drawer.querySelector('[data-free="' + field + '"]')
+		var occ = drawer.querySelector('[data-occ="' + field + '"]')
+		function apply() {
+			var q = (search.value || '').toLowerCase()
+			var onlyFree = free && free.checked
+			Array.prototype.forEach.call(select.options, function (opt) {
+				var match = !q || (opt.getAttribute('data-label') || '').indexOf(q) !== -1
+				var hideBusy = onlyFree && opt.getAttribute('data-busy') === '1'
+				opt.hidden = !(match && !hideBusy)
+			})
+			var current = select.selectedOptions[0]
+			if (occ) {
+				occ.textContent =
+					current && current.getAttribute('data-busy') === '1'
+						? 'На этой паре уже занято. Текущее занятие само с собой не конфликтует.'
+						: ''
+			}
+		}
+		search.addEventListener('input', apply)
+		if (free) free.addEventListener('change', apply)
+		select.addEventListener('change', function () {
+			state.dirty = true
+			var root = mount()
+			if (root) statusBox(root, 'Есть несохранённые изменения в форме занятия.', 'warn')
+			apply()
+		})
+		apply()
+	}
+
 	function openLessonDrawer(group, period, existing) {
 		closeDrawer()
+		if (!state.matrix || !state.matrix.draft) {
+			notify('Сейчас открыт просмотр. Нажмите «Создать черновик», чтобы изменить занятие.', 'warn')
+			return
+		}
 		var boot = state.boot
+		var ignoreId = existing && existing.id
+		var teacherBusy = busyIds(period.id, 'teacher_id', ignoreId)
+		var roomBusy = busyIds(period.id, 'room_id', ignoreId)
+		var subjects = (boot.subjects || []).map(function (s) {
+			return { id: s.id, label: s.name }
+		})
+		var teachers = (boot.teachers || []).map(function (t) {
+			return { id: t.id, label: t.full_name }
+		})
+		var rooms = (boot.rooms || []).map(function (r) {
+			return { id: r.id, label: r.code + (r.name ? ' — ' + r.name : '') }
+		})
 		var drawer = el('div', { className: 'ads-drawer' })
 		drawer.innerHTML =
 			'<h2>' +
@@ -291,26 +405,16 @@
 			'–' +
 			escapeHtml(String(period.end_time).slice(0, 5)) +
 			')</p>' +
-			'<label>Дисциплина<select data-f="subject_id">' +
-			optionList(boot.subjects, 'id', 'name', existing && existing.subject_id) +
-			'</select></label>' +
-			'<label>Преподаватель<select data-f="teacher_id">' +
-			optionList(boot.teachers, 'id', 'full_name', existing && existing.teacher_id) +
-			'</select></label>' +
-			'<label>Кабинет<select data-f="room_id">' +
-			optionList(
-				boot.rooms.map(function (r) {
-					return { id: r.id, name: r.code + (r.name ? ' — ' + r.name : '') }
-				}),
-				'id',
-				'name',
-				existing && existing.room_id
-			) +
-			'</select></label>' +
+			pickerHtml('subject_id', 'Дисциплина', subjects, existing && existing.subject_id, {}) +
+			pickerHtml('teacher_id', 'Преподаватель', teachers, existing && existing.teacher_id, teacherBusy) +
+			pickerHtml('room_id', 'Кабинет', rooms, existing && existing.room_id, roomBusy) +
 			'<label>Статус<select data-f="status"><option value="planned">Планируется</option><option value="cancelled"' +
 			(existing && existing.status === 'cancelled' ? ' selected' : '') +
 			'>Отменено</option></select></label>' +
 			'<div class="ads-drawer__actions"></div>'
+		bindPicker(drawer, 'subject_id')
+		bindPicker(drawer, 'teacher_id')
+		bindPicker(drawer, 'room_id')
 		var actions = drawer.querySelector('.ads-drawer__actions')
 		actions.appendChild(
 			el('button', {
@@ -327,7 +431,8 @@
 						room_id: Number(drawer.querySelector('[data-f="room_id"]').value),
 						status: drawer.querySelector('[data-f="status"]').value,
 					}
-					if (existing && existing.id) body.id = Number(existing.id)
+					if (existing && existing.id) body.lesson_id = Number(existing.id)
+					state.dirty = false
 					api('/admin/weeks/' + state.weekId + '/lessons', { method: 'POST', body: body })
 						.then(function (res) {
 							state.revision = res.revision
@@ -345,7 +450,7 @@
 							}
 						})
 						.catch(function (e) {
-							alert(e.message)
+							notify(e.message, 'error')
 							if (e.status === 409 && e.data && e.data.data && e.data.data.revision) {
 								state.revision = e.data.data.revision
 								loadMatrix()
@@ -371,7 +476,7 @@
 								loadMatrix()
 							})
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 							})
 					},
 				}, 'Удалить')
@@ -395,8 +500,12 @@
 		var periods = m.periods || []
 		var groups = m.groups || []
 		var byKey = {}
+		var published = {}
 		;(m.lessons || []).forEach(function (l) {
 			byKey[l.group_id + ':' + l.period_id] = l
+		})
+		;(m.published_lessons || []).forEach(function (l) {
+			published[l.group_id + ':' + l.period_id] = l
 		})
 
 		var html =
@@ -405,7 +514,7 @@
 			html +=
 				'<th>' +
 				escapeHtml(String(p.pair_no)) +
-				'<br><span class="ads-muted">' +
+				'<br><span>' +
 				escapeHtml(String(p.start_time).slice(0, 5) + '–' + String(p.end_time).slice(0, 5)) +
 				'</span></th>'
 		})
@@ -413,8 +522,26 @@
 		groups.forEach(function (g) {
 			html += '<tr><th>' + escapeHtml(g.name) + '</th>'
 			periods.forEach(function (p) {
-				var lesson = byKey[g.id + ':' + p.id]
-				var cls = 'ads-cell' + (lesson ? (lesson.status === 'cancelled' ? ' is-cancel' : '') : ' is-empty')
+				var key = g.id + ':' + p.id
+				var lesson = byKey[key]
+				var pub = published[key]
+				var cls = 'ads-cell'
+				if (!lesson) {
+					cls += pub && m.draft ? ' is-empty is-changed' : ' is-empty'
+				} else if (lesson.status === 'cancelled') {
+					cls += ' is-cancel'
+				}
+				if (lesson && m.draft) {
+					if (!pub) cls += ' is-new'
+					else if (
+						Number(pub.subject_id) !== Number(lesson.subject_id) ||
+						Number(pub.teacher_id) !== Number(lesson.teacher_id) ||
+						Number(pub.room_id) !== Number(lesson.room_id) ||
+						pub.status !== lesson.status
+					) {
+						cls += ' is-changed'
+					}
+				}
 				html += '<td class="' + cls + '" data-g="' + g.id + '" data-p="' + p.id + '">'
 				if (!lesson) {
 					html += '<span class="ads-muted">+</span>'
@@ -468,10 +595,23 @@
 			var root = mount()
 			var meta = root.querySelector('[data-week-meta]')
 			if (meta) {
-				var pub = m.published_version_id ? 'опубликовано #' + m.published_version_id : 'нет публикации'
-				var draft = m.draft ? 'черновик #' + m.draft.id + ' rev ' + m.revision : 'нет черновика'
-				meta.textContent = 'Неделя с ' + m.week.week_start + ' · ' + pub + ' · ' + draft
+				var modeTitle = 'Просмотр опубликованного расписания'
+				if (m.draft) modeTitle = 'Редактирование черновика'
+				else if (!m.published_version_id) modeTitle = 'Неделя ещё не опубликована'
+				meta.innerHTML =
+					'<strong>' +
+					escapeHtml(modeTitle) +
+					'</strong> <span>' +
+					escapeHtml(m.range_label || m.week.week_start) +
+					'</span>'
 			}
+			var canEdit = !!m.draft && !m.stale_draft
+			;['validate', 'publish'].forEach(function (act) {
+				var btn = root.querySelector('[data-act="' + act + '"]')
+				if (btn) btn.disabled = !m.draft
+			})
+			var editBtn = root.querySelector('[data-act="draft"]')
+			if (editBtn) editBtn.textContent = m.draft ? 'Черновик открыт' : 'Создать черновик'
 			if (m.stale_draft) {
 				statusBox(
 					root,
@@ -539,7 +679,7 @@
 					className: 'button',
 					type: 'button',
 					onClick: function () {
-						if (!dateInput.value) return alert('Укажите дату')
+						if (!dateInput.value) return notify('Укажите дату новой недели.', 'warn')
 						api('/admin/weeks', {
 							method: 'POST',
 							body: {
@@ -570,7 +710,7 @@
 								})
 							})
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 							})
 					},
 				}, 'Создать неделю')
@@ -580,20 +720,25 @@
 				el('button', {
 					className: 'button',
 					type: 'button',
+					'data-act': 'draft',
 					onClick: function () {
-						if (!state.weekId) return
+						if (!state.weekId) return notify('Сначала выберите неделю.', 'warn')
 						api('/admin/weeks/' + state.weekId + '/draft', { method: 'POST', body: {} })
-							.then(loadMatrix)
+							.then(function () {
+								notify('Черновик создан. Можно изменять занятия в матрице.', 'ok')
+								return loadMatrix()
+							})
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 							})
 					},
-				}, 'Открыть / создать черновик')
+				}, 'Создать черновик')
 			)
 			toolbar.appendChild(
 				el('button', {
 					className: 'button',
 					type: 'button',
+					'data-act': 'validate',
 					onClick: function () {
 						if (!state.weekId) return
 						api('/admin/weeks/' + state.weekId + '/validate', { method: 'POST', body: {} })
@@ -605,7 +750,7 @@
 								}
 							})
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 							})
 					},
 				}, 'Проверить конфликты')
@@ -614,6 +759,7 @@
 				el('button', {
 					className: 'button button-primary',
 					type: 'button',
+					'data-act': 'publish',
 					onClick: function () {
 						if (!state.weekId) return
 						api('/admin/weeks/' + state.weekId + '/publish', {
@@ -625,7 +771,7 @@
 								loadMatrix()
 							})
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 								if (e.data && e.data.data && e.data.data.stale_draft) {
 									if (confirm('Создать новый черновик из актуальной публикации?')) {
 										api('/admin/weeks/' + state.weekId + '/reset-draft', { method: 'POST', body: {} }).then(
@@ -643,8 +789,8 @@
 					type: 'button',
 					onClick: function () {
 						if (!state.weekId) return
-						var target = prompt('Дата любой день целевой недели (ГГГГ-ММ-ДД)')
-						if (!target) return
+						var target = dateInput.value
+						if (!target) return notify('Укажите дату целевой недели в поле даты.', 'warn')
 						api('/admin/weeks/' + state.weekId + '/copy', {
 							method: 'POST',
 							body: {
@@ -655,7 +801,7 @@
 							},
 						})
 							.then(function (res) {
-								alert('Скопировано в черновик #' + res.draft_version_id)
+								notify('Неделя скопирована в черновик.', 'ok')
 								return api('/admin/bootstrap').then(function (b2) {
 									state.boot = b2
 									location.reload()
@@ -682,11 +828,11 @@
 										},
 									})
 										.then(function () {
-											alert('Скопировано с отброшенными проблемными занятиями.')
+											notify('Скопировано. Занятия вне учебного календаря отброшены по вашему решению.', 'ok')
 											location.reload()
 										})
 										.catch(function (e2) {
-											alert(e2.message)
+											notify(e2.message, 'error')
 										})
 								} else if (e.data && e.data.data && e.data.data.needs_confirm) {
 									if (confirm('Перезаписать существующий черновик?')) {
@@ -703,7 +849,7 @@
 										})
 									}
 								} else {
-									alert(e.message)
+									notify(e.message, 'error')
 								}
 							})
 					},
@@ -719,14 +865,14 @@
 						api('/admin/weeks/' + state.weekId + '/reset-draft', { method: 'POST', body: {} })
 							.then(loadMatrix)
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 							})
 					},
 				}, 'Новый черновик из публикации')
 			)
 
 			root.appendChild(toolbar)
-			root.appendChild(el('div', { className: 'ads-status', 'data-week-meta': '1' }, 'Выберите неделю'))
+			root.appendChild(el('div', { className: 'ads-mode', 'data-week-meta': '1' }, 'Выберите неделю'))
 			root.appendChild(el('div', { className: 'ads-day-tabs', 'data-day-tabs': '1' }))
 			root.appendChild(el('div', { 'data-matrix-host': '1' }))
 
@@ -790,7 +936,7 @@
 					type: 'button',
 					onClick: function () {
 						var opt = lessonSelect.selectedOptions[0]
-						if (!opt) return alert('Нет занятия')
+						if (!opt) return notify('Нет занятия для замены.', 'warn')
 						var body = {
 							lesson_id: Number(opt.value),
 							day_index: Number(opt.dataset.day),
@@ -805,11 +951,11 @@
 						if (typeSelect.value === 'cancel') body.cancel = true
 						api('/admin/weeks/' + weekSelect.value + '/replace', { method: 'POST', body: body })
 							.then(function () {
-								alert('Замена опубликована.')
+								notify('Замена опубликована и видна в расписании.', 'ok')
 								loadLessons()
 							})
 							.catch(function (e) {
-								alert(e.message)
+								notify(e.message, 'error')
 							})
 					},
 				}, 'Применить замену')
@@ -932,10 +1078,10 @@
 								body: { version_id: Number(btn.getAttribute('data-restore')), overwrite_draft: true },
 							})
 								.then(function () {
-									alert('Черновик создан из исторической версии.')
+									notify('Создан новый черновик из выбранной версии. Историческая версия не изменена.', 'ok')
 								})
 								.catch(function (e) {
-									alert(e.message)
+									notify(e.message, 'error')
 								})
 						})
 					})

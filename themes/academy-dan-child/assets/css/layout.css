@@ -8,6 +8,15 @@ body.academy-dan-portal {
 	line-height: var(--ad-lh);
 	color: var(--ad-text);
 	background: var(--ad-light);
+	margin: 0;
+}
+
+/* Kadence content box must not shift the portal shell to one side. */
+body.academy-dan-portal #ad-main,
+body.academy-dan-portal .ad-shell {
+	margin-left: auto;
+	margin-right: auto;
+	float: none;
 }
 
 /* Override Kadence heading colours inside the portal chrome. */

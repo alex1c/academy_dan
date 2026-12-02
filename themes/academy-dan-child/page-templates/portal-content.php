@@ -17,9 +17,13 @@ get_header('portal');
 		<article <?php post_class(); ?>>
 			<h1><?php the_title(); ?></h1>
 			<?php
-			while (have_posts()) {
-				the_post();
-				the_content();
+			if (is_page('zameny') && shortcode_exists('academy_dan_replacements')) {
+				echo do_shortcode('[academy_dan_replacements]'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			} else {
+				while (have_posts()) {
+					the_post();
+					the_content();
+				}
 			}
 			?>
 		</article>
