@@ -27,9 +27,9 @@ const PAGES = ['/', '/raspisanie/', '/zameny/', '/novosti/', '/obyavleniya/', '/
 function mainSelector() {
 	return (
 		document.querySelector('main') ||
-		document.querySelector('.ad-shell__main') ||
+		document.querySelector('.academy-shell__main') ||
 		document.querySelector('.entry-content') ||
-		document.querySelector('.ad-page') ||
+		document.querySelector('.academy-page') ||
 		document.body
 	)
 }
@@ -38,9 +38,9 @@ async function captureMain(page) {
 	return page.evaluate(() => {
 		const main =
 			document.querySelector('main') ||
-			document.querySelector('.ad-shell__main') ||
+			document.querySelector('.academy-shell__main') ||
 			document.querySelector('.entry-content') ||
-			document.querySelector('.ad-page') ||
+			document.querySelector('.academy-page') ||
 			document.body
 		const cs = getComputedStyle(main)
 		const rect = main.getBoundingClientRect()
@@ -54,8 +54,8 @@ async function captureMain(page) {
 			childText: (main.innerText || '').trim().slice(0, 160),
 			htmlLen: main.innerHTML.length,
 			bodyClass: document.body.className,
-			hasSchedule: !!document.querySelector('[data-ad-schedule]'),
-			loadingLeft: !!document.querySelector('.ad-loading'),
+			hasSchedule: !!document.querySelector('[data-academy-schedule]'),
+			loadingLeft: !!document.querySelector('.academy-loading'),
 		}
 	})
 }
@@ -131,36 +131,36 @@ async function run() {
 		fullPage: true,
 	})
 
-	const tabCount = await page.locator('[data-ad-day-index]').count()
+	const tabCount = await page.locator('[data-academy-day-index]').count()
 	const fingerprints = []
 	for (let d = 0; d < tabCount; d++) {
-		const tab = page.locator('[data-ad-day-index="' + d + '"]')
+		const tab = page.locator('[data-academy-day-index="' + d + '"]')
 		await tab.click({ force: true })
 		await page.waitForTimeout(350)
 		const fp = await page.evaluate(() => {
 			const titles = [
 				...document.querySelectorAll(
-					'[data-ad-mobile-schedule] .ad-lesson-card__title'
+					'[data-academy-mobile-schedule] .academy-lesson-card__title'
 				),
 			].map((n) => n.textContent.trim())
 			const times = [
 				...document.querySelectorAll(
-					'[data-ad-mobile-schedule] .ad-lesson-card__time'
+					'[data-academy-mobile-schedule] .academy-lesson-card__time'
 				),
 			].map((n) => n.textContent.trim())
 			const heading = document
-				.querySelector('.ad-day-heading')
+				.querySelector('.academy-day-heading')
 				?.textContent?.trim()
 			const selected = document
-				.querySelector('[data-ad-day-index][aria-selected="true"]')
-				?.getAttribute('data-ad-day-index')
-			const panel = document.querySelector('[data-ad-day-panel]')
+				.querySelector('[data-academy-day-index][aria-selected="true"]')
+				?.getAttribute('data-academy-day-index')
+			const panel = document.querySelector('[data-academy-day-panel]')
 			return {
 				selected,
 				heading,
 				titles,
 				times,
-				panelAttr: panel && panel.getAttribute('data-ad-day-panel'),
+				panelAttr: panel && panel.getAttribute('data-academy-day-panel'),
 				signature: titles.join('|') + '::' + times.join('|'),
 			}
 		})
