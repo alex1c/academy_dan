@@ -194,6 +194,23 @@ class ADS_REST {
 				'permission_callback' => $admin_dirs,
 			),
 		));
+		register_rest_route($ns, '/admin/availability', array(
+			array(
+				'methods' => 'GET',
+				'callback' => array(__CLASS__, 'availability_list'),
+				'permission_callback' => $admin_dirs,
+			),
+			array(
+				'methods' => 'POST',
+				'callback' => array(__CLASS__, 'availability_save'),
+				'permission_callback' => $admin_dirs,
+			),
+		));
+		register_rest_route($ns, '/admin/availability/(?P<id>\d+)', array(
+			'methods' => 'DELETE',
+			'callback' => array(__CLASS__, 'availability_delete'),
+			'permission_callback' => $admin_dirs,
+		));
 	}
 
 	/**
@@ -254,11 +271,13 @@ class ADS_REST {
 			array(
 				'calendar_id' => $calendar_id,
 				'period_set_id' => ADS_Calendar::default_period_set_id(),
-				'groups' => ADS_Directories::list_items('groups', array('active_only' => true)),
-				'teachers' => ADS_Directories::list_items('teachers', array('active_only' => true)),
-				'subjects' => ADS_Directories::list_items('subjects', array('active_only' => true)),
-				'rooms' => ADS_Directories::list_items('rooms', array('active_only' => true)),
-				'buildings' => ADS_Directories::list_items('buildings', array('active_only' => true)),
+				'groups' => ADS_Directories::list_items('groups'),
+				'teachers' => ADS_Directories::list_items('teachers'),
+				'subjects' => ADS_Directories::list_items('subjects'),
+				'rooms' => ADS_Directories::list_items('rooms'),
+				'buildings' => ADS_Directories::list_items('buildings'),
+				'subject_rooms' => self::all_subject_rooms(),
+				'availability' => self::all_availability(),
 				'weeks' => ADS_Schedule::list_weeks($calendar_id),
 				'periods' => ADS_Calendar::default_period_set_id()
 					? ADS_Calendar::periods_for_set(ADS_Calendar::default_period_set_id())
@@ -299,15 +318,23 @@ class ADS_REST {
 			return self::respond(ADS_Schedule::err('Неизвестный справочник.', 404));
 		}
 		$search = sanitize_text_field($req->get_param('search') ?? '');
-		return self::respond(
-			ADS_Directories::list_items(
-				$table,
-				array(
-					'search' => $search,
-					'active_only' => $req->get_param('active_only') === '1',
-				)
+		$rows = ADS_Directories::list_items(
+			$table,
+			array(
+				'search' => $search,
+				'active_only' => $req->get_param('active_only') === '1',
 			)
 		);
+		$out = array();
+		foreach ($rows as $row) {
+			$item = (array) $row;
+			$item['referenced'] = ADS_Directories::is_referenced($table, (int) $row->id);
+			if ($table === 'subjects') {
+				$item['room_constraints'] = ADS_Directories::subject_rooms((int) $row->id);
+			}
+			$out[] = $item;
+		}
+		return self::respond($out);
 	}
 
 	/**
@@ -399,13 +426,13 @@ class ADS_REST {
 		$id = self::route_int($req, 'id');
 		try {
 			$data = array();
-			if ($table === 'teachers' && isset($p['full_name'])) {
+			if ($table === 'teachers' && isset($p['full_name']) && $p['full_name'] !== '') {
 				$data['full_name'] = sanitize_text_field($p['full_name']);
 			}
-			if (isset($p['name'])) {
+			if (isset($p['name']) && $p['name'] !== '') {
 				$data['name'] = sanitize_text_field($p['name']);
 			}
-			if (isset($p['code'])) {
+			if (isset($p['code']) && $p['code'] !== '') {
 				$data['code'] = sanitize_text_field($p['code']);
 			}
 			if (isset($p['is_active'])) {
@@ -435,8 +462,13 @@ class ADS_REST {
 			return self::respond(ADS_Schedule::err('Неизвестный справочник.', 404));
 		}
 		try {
-			ADS_Directories::deactivate($table, self::route_int($req, 'id'), false);
-			return self::respond(array('ok' => true));
+			$id = self::route_int($req, 'id');
+			$hard = $req->get_param('hard') === '1';
+			if ($hard && ADS_Directories::is_referenced($table, $id)) {
+				return self::respond(ADS_Schedule::err('Запись используется в расписании или ограничениях. Её можно только деактивировать.'));
+			}
+			ADS_Directories::deactivate($table, $id, $hard);
+			return self::respond(array('ok' => true, 'deleted' => $hard && !ADS_Directories::get($table, $id)));
 		} catch (Throwable $e) {
 			return self::respond(ADS_Schedule::err($e->getMessage(), 500));
 		}
@@ -692,26 +724,88 @@ class ADS_REST {
 				$set_id = (int) $wpdb->insert_id;
 			}
 			$periods = isset($p['periods']) && is_array($p['periods']) ? $p['periods'] : array();
-			// Replace all periods for set (MVP).
-			$wpdb->delete(ADS_DB::table('periods'), array('period_set_id' => $set_id), array('%d'));
+			// Validate the proposed grid before writing so a bad save cannot
+			// drop period ids that published lessons still reference.
+			$normalized = array();
+			$seen_pairs = array();
 			foreach ($periods as $row) {
-				$start = sanitize_text_field($row['start_time']);
-				$end = sanitize_text_field($row['end_time']);
-				if ($start >= $end) {
-					return self::respond(ADS_Schedule::err('Время начала пары должно быть меньше окончания.'));
+				$start = sanitize_text_field($row['start_time'] ?? '');
+				$end = sanitize_text_field($row['end_time'] ?? '');
+				$pair = (int) ($row['pair_no'] ?? 0);
+				if ($pair < 1) {
+					return self::respond(ADS_Schedule::err('Номер пары должен быть положительным.'));
 				}
-				$ok = $wpdb->insert(
-					ADS_DB::table('periods'),
-					array(
-						'period_set_id' => $set_id,
-						'pair_no' => (int) $row['pair_no'],
-						'start_time' => $start,
-						'end_time' => $end,
-					)
+				if (isset($seen_pairs[$pair])) {
+					return self::respond(ADS_Schedule::err('Номер пары повторяется: ' . $pair));
+				}
+				$seen_pairs[$pair] = true;
+				if ($start === '' || $end === '' || $start >= $end) {
+					return self::respond(ADS_Schedule::err('Пара ' . $pair . ': время начала должно быть меньше окончания.'));
+				}
+				$normalized[] = array(
+					'id' => (int) ($row['id'] ?? 0),
+					'pair_no' => $pair,
+					'start_time' => strlen($start) === 5 ? $start . ':00' : $start,
+					'end_time' => strlen($end) === 5 ? $end . ':00' : $end,
 				);
-				if (false === $ok) {
-					throw new RuntimeException($wpdb->last_error);
+			}
+			usort(
+				$normalized,
+				function ($a, $b) {
+					return strcmp($a['start_time'], $b['start_time']);
 				}
+			);
+			$prev_end = null;
+			foreach ($normalized as $row) {
+				if ($prev_end !== null && $row['start_time'] < $prev_end) {
+					return self::respond(ADS_Schedule::err('Пара ' . $row['pair_no'] . ' пересекается с предыдущей по времени.'));
+				}
+				$prev_end = $row['end_time'];
+			}
+			$keep = array();
+			$ptable = ADS_DB::table('periods');
+			foreach ($normalized as $row) {
+				if ($row['id']) {
+					$ok = $wpdb->update(
+						$ptable,
+						array(
+							'pair_no' => $row['pair_no'],
+							'start_time' => $row['start_time'],
+							'end_time' => $row['end_time'],
+						),
+						array('id' => $row['id'], 'period_set_id' => $set_id)
+					);
+					if (false === $ok) {
+						throw new RuntimeException($wpdb->last_error);
+					}
+					$keep[] = $row['id'];
+				} else {
+					$ok = $wpdb->insert(
+						$ptable,
+						array(
+							'period_set_id' => $set_id,
+							'pair_no' => $row['pair_no'],
+							'start_time' => $row['start_time'],
+							'end_time' => $row['end_time'],
+						)
+					);
+					if (false === $ok) {
+						throw new RuntimeException($wpdb->last_error);
+					}
+					$keep[] = (int) $wpdb->insert_id;
+				}
+			}
+			$existing = ADS_Calendar::periods_for_set($set_id);
+			$lessons = ADS_DB::table('lessons');
+			foreach ($existing as $ex) {
+				if (in_array((int) $ex->id, $keep, true)) {
+					continue;
+				}
+				$used = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$lessons} WHERE period_id = %d", (int) $ex->id));
+				if ($used > 0) {
+					return self::respond(ADS_Schedule::err('Пара ' . (int) $ex->pair_no . ' используется в расписании и не может быть удалена.'));
+				}
+				$wpdb->delete($ptable, array('id' => (int) $ex->id), array('%d'));
 			}
 			ADS_Calendar::assert_period_set_valid($set_id);
 			return self::respond(
@@ -728,9 +822,24 @@ class ADS_REST {
 	/**
 	 * Calendar GET.
 	 */
-	public static function calendar_get() {
+	public static function calendar_get($req = null) {
 		global $wpdb;
-		$id = ADS_Calendar::default_calendar_id();
+		$id = 0;
+		if (is_int($req)) {
+			$id = $req;
+		} elseif ($req instanceof WP_REST_Request) {
+			$id = (int) $req->get_param('calendar_id');
+		}
+		if (!$id) {
+			$id = ADS_Calendar::default_calendar_id();
+		}
+		$calendars = $wpdb->get_results('SELECT * FROM ' . ADS_DB::table('calendars') . ' ORDER BY is_default DESC, name ASC');
+		$current = null;
+		foreach ((array) $calendars as $cal) {
+			if ((int) $cal->id === $id) {
+				$current = $cal;
+			}
+		}
 		$rules = $wpdb->get_results(
 			$wpdb->prepare(
 				'SELECT * FROM ' . ADS_DB::table('calendar_rules') . ' WHERE calendar_id = %d ORDER BY month',
@@ -743,11 +852,17 @@ class ADS_REST {
 				$id
 			)
 		);
+		$week_count = (int) $wpdb->get_var(
+			$wpdb->prepare('SELECT COUNT(*) FROM ' . ADS_DB::table('weeks') . ' WHERE calendar_id = %d', $id)
+		);
 		return self::respond(
 			array(
 				'calendar_id' => $id,
+				'calendar' => $current,
+				'calendars' => $calendars,
 				'rules' => $rules,
 				'exceptions' => $exc,
+				'referenced' => $week_count > 0,
 			)
 		);
 	}
@@ -758,11 +873,86 @@ class ADS_REST {
 	 * @param WP_REST_Request $req Request.
 	 */
 	public static function calendar_save($req) {
+		global $wpdb;
 		$p = $req->get_json_params();
-		$id = (int) ($p['calendar_id'] ?? ADS_Calendar::default_calendar_id());
+		$id = (int) ($p['calendar_id'] ?? 0);
 		try {
+			$now = ADS_DB::now();
+			if (!empty($p['create'])) {
+				$name = sanitize_text_field($p['name'] ?? '');
+				if ($name === '') {
+					return self::respond(ADS_Schedule::err('Укажите название календаря.'));
+				}
+				$ok = $wpdb->insert(
+					ADS_DB::table('calendars'),
+					array(
+						'name' => $name,
+						'timezone' => sanitize_text_field($p['timezone'] ?? (wp_timezone_string() ?: 'Europe/Moscow')),
+						'is_default' => 0,
+						'created_at' => $now,
+						'updated_at' => $now,
+					)
+				);
+				if (false === $ok) {
+					throw new RuntimeException($wpdb->last_error);
+				}
+				$id = (int) $wpdb->insert_id;
+			}
+			if (!$id) {
+				$id = ADS_Calendar::default_calendar_id();
+			}
+			if (isset($p['name']) && $p['name'] !== '' && empty($p['create'])) {
+				$wpdb->update(
+					ADS_DB::table('calendars'),
+					array(
+						'name' => sanitize_text_field($p['name']),
+						'timezone' => sanitize_text_field($p['timezone'] ?? (wp_timezone_string() ?: 'Europe/Moscow')),
+						'updated_at' => $now,
+					),
+					array('id' => $id)
+				);
+			}
+			if (!empty($p['rules']) && is_array($p['rules'])) {
+				$rules_table = ADS_DB::table('calendar_rules');
+				foreach ($p['rules'] as $rule) {
+					$month = (int) ($rule['month'] ?? 0);
+					$days = (int) ($rule['days_count'] ?? 0);
+					if ($month < 1 || $month > 12 || $days < 1 || $days > 7) {
+						return self::respond(ADS_Schedule::err('Правило месяца должно содержать месяц 1–12 и число дней 1–7.'));
+					}
+					$exists = $wpdb->get_var(
+						$wpdb->prepare(
+							"SELECT id FROM {$rules_table} WHERE calendar_id = %d AND month = %d",
+							$id,
+							$month
+						)
+					);
+					if ($exists) {
+						$wpdb->update($rules_table, array('days_count' => $days), array('id' => (int) $exists));
+					} else {
+						$wpdb->insert(
+							$rules_table,
+							array(
+								'calendar_id' => $id,
+								'month' => $month,
+								'days_count' => $days,
+							)
+						);
+					}
+				}
+			}
 			if (!empty($p['ensure_demo_rules'])) {
 				ADS_Calendar::ensure_demo_month_rules($id);
+			}
+			if (!empty($p['delete_exception_id'])) {
+				$wpdb->delete(
+					ADS_DB::table('calendar_exceptions'),
+					array(
+						'id' => (int) $p['delete_exception_id'],
+						'calendar_id' => $id,
+					),
+					array('%d', '%d')
+				);
 			}
 			if (!empty($p['exceptions']) && is_array($p['exceptions'])) {
 				global $wpdb;
@@ -796,9 +986,111 @@ class ADS_REST {
 					}
 				}
 			}
-			return self::calendar_get();
+			return self::calendar_get($id);
 		} catch (Throwable $e) {
 			return self::respond(ADS_Schedule::err($e->getMessage(), 500));
 		}
+	}
+
+	/**
+	 * Every subject-room row, so the editor can filter rooms without a second request.
+	 *
+	 * @return array<int,object>
+	 */
+	private static function all_subject_rooms() {
+		global $wpdb;
+		$rows = $wpdb->get_results('SELECT subject_id, room_id, constraint_type FROM ' . ADS_DB::table('subject_rooms'));
+		return is_array($rows) ? $rows : array();
+	}
+
+	/**
+	 * Availability windows. The table stays small in the MVP.
+	 *
+	 * @return array<int,object>
+	 */
+	private static function all_availability() {
+		global $wpdb;
+		$rows = $wpdb->get_results('SELECT * FROM ' . ADS_DB::table('availability') . ' ORDER BY day, start_time');
+		return is_array($rows) ? $rows : array();
+	}
+
+	/**
+	 * @param WP_REST_Request $req Request.
+	 */
+	public static function availability_list($req) {
+		global $wpdb;
+		$where = array('1=1');
+		$params = array();
+		$type = sanitize_key($req->get_param('entity_type') ?? '');
+		if ($type !== '') {
+			$where[] = 'entity_type = %s';
+			$params[] = $type;
+		}
+		if ($req->get_param('entity_id')) {
+			$where[] = 'entity_id = %d';
+			$params[] = (int) $req->get_param('entity_id');
+		}
+		$sql = 'SELECT * FROM ' . ADS_DB::table('availability') . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY day, start_time';
+		if ($params) {
+			$sql = $wpdb->prepare($sql, $params);
+		}
+		$rows = $wpdb->get_results($sql);
+		return self::respond(is_array($rows) ? $rows : array());
+	}
+
+	/**
+	 * Create or update one unavailable window.
+	 *
+	 * @param WP_REST_Request $req Request.
+	 */
+	public static function availability_save($req) {
+		global $wpdb;
+		$p = $req->get_json_params();
+		$type = sanitize_key($p['entity_type'] ?? '');
+		if (!in_array($type, array('teacher', 'room'), true)) {
+			return self::respond(ADS_Schedule::err('Укажите преподавателя или кабинет.'));
+		}
+		$entity_id = (int) ($p['entity_id'] ?? 0);
+		$day = sanitize_text_field($p['day'] ?? '');
+		$start = sanitize_text_field($p['start_time'] ?? '');
+		$end = sanitize_text_field($p['end_time'] ?? '');
+		if (!$entity_id || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) {
+			return self::respond(ADS_Schedule::err('Укажите ресурс и дату.'));
+		}
+		if ($start === '' || $end === '' || $start >= $end) {
+			return self::respond(ADS_Schedule::err('Время начала недоступности должно быть меньше окончания.'));
+		}
+		$row = array(
+			'entity_type' => $type,
+			'entity_id' => $entity_id,
+			'day' => $day,
+			'start_time' => strlen($start) === 5 ? $start . ':00' : $start,
+			'end_time' => strlen($end) === 5 ? $end . ':00' : $end,
+			'kind' => 'unavailable',
+			'note' => sanitize_text_field($p['note'] ?? ''),
+		);
+		$id = (int) ($p['id'] ?? 0);
+		if ($id) {
+			$ok = $wpdb->update(ADS_DB::table('availability'), $row, array('id' => $id));
+		} else {
+			$ok = $wpdb->insert(ADS_DB::table('availability'), $row);
+			$id = (int) $wpdb->insert_id;
+		}
+		if (false === $ok) {
+			return self::respond(ADS_Schedule::err('Не удалось сохранить недоступность: ' . $wpdb->last_error, 500));
+		}
+		return self::respond(array('id' => $id));
+	}
+
+	/**
+	 * @param WP_REST_Request $req Request.
+	 */
+	public static function availability_delete($req) {
+		global $wpdb;
+		$ok = $wpdb->delete(ADS_DB::table('availability'), array('id' => self::route_int($req, 'id')), array('%d'));
+		if (false === $ok) {
+			return self::respond(ADS_Schedule::err('Не удалось удалить недоступность.', 500));
+		}
+		return self::respond(array('ok' => true));
 	}
 }

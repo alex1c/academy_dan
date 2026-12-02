@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Academy Dan Schedule
  * Description: Учебное расписание: справочники, редактор, конфликты, публикация, замены и публичный просмотр.
- * Version: 0.1.1
+ * Version: 0.1.4
  * Author: Academy Dan
  * Text Domain: academy-dan-schedule
  * Requires at least: 6.4
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('ADS_VERSION', '0.1.1');
+define('ADS_VERSION', '0.1.4');
 define('ADS_DB_VERSION', '1');
 define('ADS_PLUGIN_FILE', __FILE__);
 define('ADS_PLUGIN_DIR', plugin_dir_path(__FILE__));

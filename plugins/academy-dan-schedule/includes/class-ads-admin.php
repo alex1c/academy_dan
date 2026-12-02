@@ -42,6 +42,7 @@ class ADS_Admin {
 		add_submenu_page('ads-schedule', 'Корпуса', 'Корпуса', 'ads_manage_directories', 'ads-buildings', array(__CLASS__, 'render_dir_buildings'));
 		add_submenu_page('ads-schedule', 'Время занятий', 'Время занятий', 'ads_manage_directories', 'ads-periods', array(__CLASS__, 'render_periods'));
 		add_submenu_page('ads-schedule', 'Учебный календарь', 'Учебный календарь', 'ads_manage_directories', 'ads-calendar', array(__CLASS__, 'render_calendar'));
+		add_submenu_page('ads-schedule', 'Доступность', 'Доступность', 'ads_manage_directories', 'ads-availability', array(__CLASS__, 'render_availability'));
 		add_submenu_page('ads-schedule', 'Замены', 'Замены', 'ads_manage_replacements', 'ads-replacements', array(__CLASS__, 'render_replacements'));
 		add_submenu_page('ads-schedule', 'История', 'История', 'ads_view_schedule_admin', 'ads-history', array(__CLASS__, 'render_history'));
 	}
@@ -53,7 +54,7 @@ class ADS_Admin {
 		$page = isset($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$ads_pages = array(
 			'ads-schedule', 'ads-groups', 'ads-teachers', 'ads-subjects', 'ads-rooms',
-			'ads-buildings', 'ads-periods', 'ads-calendar', 'ads-replacements', 'ads-history',
+			'ads-buildings', 'ads-periods', 'ads-calendar', 'ads-availability', 'ads-replacements', 'ads-history',
 		);
 		if (!in_array($page, $ads_pages, true)) {
 			return;
@@ -119,6 +120,10 @@ class ADS_Admin {
 
 	public static function render_calendar() {
 		self::shell('Учебный календарь', 'calendar');
+	}
+
+	public static function render_availability() {
+		self::shell('Доступность преподавателей и кабинетов', 'availability');
 	}
 
 	public static function render_replacements() {

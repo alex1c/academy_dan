@@ -126,6 +126,9 @@ class ADS_Directories {
 	public static function deactivate($table_suffix, $id, $hard = false) {
 		if ($hard && !self::is_referenced($table_suffix, $id)) {
 			global $wpdb;
+			if ($table_suffix === 'subjects') {
+				$wpdb->delete(ADS_DB::table('subject_rooms'), array('subject_id' => $id), array('%d'));
+			}
 			$table = ADS_DB::table($table_suffix);
 			$ok = $wpdb->delete($table, array('id' => $id), array('%d'));
 			if (false === $ok) {
@@ -164,10 +167,11 @@ class ADS_Directories {
 			$n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$rooms} WHERE building_id = %d", $id));
 			return $n > 0;
 		}
-		if ($table_suffix === 'subjects' || $table_suffix === 'rooms') {
+		// A subject's own room list is configuration, not usage. A room that
+		// appears in that list is still in use and cannot be hard-deleted.
+		if ($table_suffix === 'rooms') {
 			$sr = ADS_DB::table('subject_rooms');
-			$col = $table_suffix === 'subjects' ? 'subject_id' : 'room_id';
-			$n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$sr} WHERE {$col} = %d", $id));
+			$n = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$sr} WHERE room_id = %d", $id));
 			return $n > 0;
 		}
 		return false;
