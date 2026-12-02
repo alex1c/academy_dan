@@ -123,6 +123,8 @@ docker compose --env-file .env -f compose.yaml up -d
 # NEVER: docker compose down -v
 ```
 
+**Plugin / child-theme code updates on the server** are **not** applied by `git pull` alone: WordPress files live in named volume `academy_dan_wp_data`. Copy runtime trees into the volume (exclude plugin `bin/`), then graceful-reload Apache. Full procedure: `docs/DEPLOY_PHASE_2.md`.
+
 ## Rollback
 
 See `docs/ROLLBACK.md`. MariaDB: never downgrade by switching image tag over an upgraded datadir.

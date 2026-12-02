@@ -2,8 +2,10 @@
 
 **Branch:** `feature/schedule-engine`  
 **Documentation baseline (Phase 2.1 start):** `e8280054de636cb67d08c6e54e2545fb028e2ece`  
+**Owner-accepted public demo tip (Phase 2 closeout):** `fd0bf9ee894a9b3a7643f4a4aac660f5ff5ede11`  
 **Scope of this document:** criteria to accept Phase 2 work for **test-server / public demo** handoff.  
-Deferred security hardening items from earlier phases are **not** auto-accepted by this checklist.
+Deferred security hardening items from earlier phases are **not** auto-accepted by this checklist.  
+Independent security audit is **not** declared passed by this sign-off.
 
 ---
 
@@ -48,12 +50,23 @@ Deferred security hardening items from earlier phases are **not** auto-accepted 
 - Production DNS cutover / disabling test-site protection without owner approval  
 - Push/merge to `main` without owner gate  
 
-## 4. Sign-off
+## 4. Public UI defects (Phase 2.2–2.4)
+
+| ID | Result | Notes |
+|----|--------|-------|
+| BUG-01 | **PASS** (owner) | Adblock Plus / EasyList false positive on `ad-*` / `#ad-main`; fixed in 2.4 (`academy-*`) |
+| BUG-02 | **PASS** (owner) | Real-phone day switch after Phase 2.3 SSR + distinct demo lessons |
+| SSR | Retained | Server HTML + `?ads_day=` progressive enhancement |
+
+## 5. Sign-off
 
 | Role | Name | Date | Result |
 |------|------|------|--------|
-| Owner visual review of manuals | | | ☐ |
-| Demo checklist pass | | | ☐ |
-| Deploy to test server authorized | | | ☐ |
+| Owner visual review of manuals | Owner | 2026-12-02 | Accepted with demo |
+| Demo checklist / public portal | Owner | 2026-12-02 | PASS on live site |
+| Deploy to test server | Owner | 2026-12-02 | Phase 2.4 deployed (`fd0bf9e`) |
+| Merge `feature/schedule-engine` → `main` | | | ☐ Not yet |
+| Production gates / independent audit | | | ☐ Still open — see Phase 1.5 §4 |
 
-**STOP for owner confirmation before deploy/push.**
+**Closeout record:** `docs/PHASE_2_CLOSEOUT.md`.  
+**Do not** treat this as production-launch approval or audit completion.

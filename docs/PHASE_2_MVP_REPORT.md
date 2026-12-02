@@ -1,40 +1,82 @@
-# Phase 2–5 — Working schedule MVP report
+# Phase 2 — Schedule MVP inventory
 
 **Branch:** `feature/schedule-engine`  
-**Architecture baseline:** `fe78769` + P1 contracts `1324f22`  
-**Local URL:** http://localhost:3030  
-**Status:** Working MVP for owner browser verification (no merge/push/SSH)
+**Accepted public-demo tip:** `fd0bf9ee894a9b3a7643f4a4aac660f5ff5ede11`  
+**Plugin:** 0.2.6 · **Theme:** 0.3.5  
+**Architecture baseline:** `docs/SCHEDULE_ARCHITECTURE.md`  
+**Closeout:** `docs/PHASE_2_CLOSEOUT.md`
+
+This inventory separates **delivered MVP** from **remaining / deferred** work.  
+It does **not** claim production gates or an independent audit are complete.
 
 ---
 
-## 1. Architecture P1/P2 corrections
+## 1. Implemented (MVP delivered)
 
-Documented and implemented:
+### Schedule engine (`plugins/academy-dan-schedule/`)
 
-| ID | Contract |
-|----|----------|
-| P1-1 | Published versions store immutable `snapshot_json` (names + IDs + times + calendar context). History/public read from snapshot. |
-| P1-2 | Unique `ads_weeks(calendar_id, week_start=Mon)` with `published_version_id` pointer; building is room property. |
-| P1-3 | Optimistic `revision` + `SELECT … FOR UPDATE` week lock protocol on all mutations; HTTP 409 on stale revision. |
-| P1-4 | Replacements create a new published version; drafts track `source_published_version_id`; stale draft cannot publish; restore → new draft only. |
-| P2 | Period grid validation/overlaps; calendar 5/6 + exceptions; dispatcher caps without `manage_options`; public DTO from published only; InnoDB + soft deactivate. |
+| Area | Status |
+|------|--------|
+| Directories CRUD (groups, teachers, subjects, rooms, buildings) + deactivate | Done |
+| Period grid without overlapping pairs | Done |
+| Academic calendar rules / exceptions (5/6-day weeks) | Done |
+| Teacher/room unavailability model + publish blocking | Done (admin UX minimal) |
+| Week draft editor (day × period matrix) | Done |
+| Conflict check (blocking vs warnings) | Done |
+| Draft save / validate / atomic publish + immutable `snapshot_json` | Done |
+| Optimistic revision + week lock; HTTP 409 on stale | Done |
+| Copy previous week into draft | Done |
+| Operational replacements (teacher/room/subject/cancel) → new published version | Done |
+| Replacement / version history; restore → new draft only | Done |
+| Public DTO + shortcodes from **published** snapshots only | Done |
+| Internal notes / private reasons never on public HTML/JSON | Done |
+| Required/preferred room rules at publish | Done |
+| Demo seed (directories + week); force gated | Done |
+| Caps: administrator full `ads_*`; dispatcher without `manage_options` | Done |
+| In-admin help + public `/pomoshch/` shortcode | Done |
+| Service page for safe demo seed confirm | Done (Phase 2.4) |
+
+### Public portal (child theme + plugin SSR)
+
+| Area | Status |
+|------|--------|
+| Home finder + «today» SSR | Done |
+| `/raspisanie/` SSR week table + mobile day panels | Done |
+| GET navigation `view` / `entity` / `week` / `ads_day` | Done |
+| Minimal progressive JS (no full-grid wipe) | Done |
+| Live replacements teaser | Done |
+| Adblock-safe `academy-*` selectors | Done (Phase 2.4) |
+| Owner BUG-01 / BUG-02 acceptance on live site | Done |
+
+### Ops / docs
+
+| Area | Status |
+|------|--------|
+| RU manuals + screenshots under `docs/manuals/` | Done |
+| Deploy procedure for **Docker volume** copy | Done (`docs/DEPLOY_PHASE_2.md`) |
+| Decision log | Done (`docs/DECISION_LOG.md`) |
 
 ---
 
-## 2. Implemented functionality
+## 2. Remaining / deferred (not in accepted MVP)
 
-Plugin `plugins/academy-dan-schedule/`:
+Do **not** start without an explicit owner phase:
 
-- Directories CRUD (groups, teachers, subjects, rooms, buildings) with search/deactivate
-- Period grid + academic calendar rules/exceptions
-- Week draft editor (day matrix: groups × periods)
-- Server conflicts (group/teacher/room overlap, availability, required room, non-teaching day, bad period)
-- Draft save, validate, atomic publish
-- Copy week (with explicit handling of incompatible days)
-- Operational replacements (teacher/room/subject/cancel)
-- History + restore-to-draft
-- Public shortcode/DTO wired into child theme `/raspisanie/` and home finder/replacements
-- Demo seed: 27/50/70 + filled week + replacements
+| Item | Notes |
+|------|-------|
+| Excel import/export | Deferred product |
+| Free-room search | Deferred |
+| Odd/even week polish | Deferred |
+| Remember last group/teacher/room/view | Deferred UX (also noted under Phase 1.6) |
+| Practice windows / richer practice UX | Deferred |
+| Room types / capacity as first-class UX | Partial data; polish deferred |
+| Rich availability admin CRUD | Model exists; UI thin |
+| Preferred-room warning UX in matrix | Basic today |
+| Merge `feature/schedule-engine` → `main` | Owner gate |
+| Remove Basic Auth / open full public launch | Blocked on Phase 1.5 production gates |
+| Offsite backup, 2FA, SMTP, WAF post-learning, IP behind proxy, branding/PD | Production gates — open |
+| Independent Codex / external security audit for Phase 2 | **Not claimed** |
+| Subgroups, joint classes, multi-teacher, auto-generation, load accounting, Telegram apps | Phase 2.x / 3.x product roadmap |
 
 ---
 
@@ -42,65 +84,17 @@ Plugin `plugins/academy-dan-schedule/`:
 
 `buildings`, `rooms`, `teachers`, `groups`, `subjects`, `subject_rooms`, `period_sets`, `periods`, `calendars`, `calendar_rules`, `calendar_exceptions`, `availability`, `weeks`, `schedule_versions`, `lessons`, `change_log`, `audit_log`.
 
-Migrations: option `ads_db_version` (currently `1`).
+Migrations: option `ads_db_version` (plugin `ADS_DB_VERSION`).
 
 ---
 
-## 4. Admin sections (RU)
-
-WP Admin → **Расписание**: Редактор, Группы, Преподаватели, Дисциплины, Кабинеты, Корпуса, Время занятий, Учебный календарь, Замены, История.
-
----
-
-## 5. How to open the editor
-
-1. Local stack: `docker compose --env-file .env -f compose.yaml -f compose.local.yaml up -d`
-2. http://localhost:3030/wp-admin/
-3. Local demo dispatcher (created for verification only): `dispatcher_demo` / `DispatcherDemo1!`
-4. Menu **Расписание → Редактор расписания**
-
-Administrator retains full caps including restore/settings.
-
----
-
-## 6. Demo seed
+## 4. Local verification (developers)
 
 ```bash
-docker compose --env-file .env -f compose.yaml -f compose.local.yaml --profile cli run --rm --no-deps -e HOME=/tmp wpcli plugin activate academy-dan-schedule
-docker compose --env-file .env -f compose.yaml -f compose.local.yaml --profile cli run --rm --no-deps -e HOME=/tmp wpcli ads seed-demo
+docker compose --env-file .env -f compose.yaml -f compose.local.yaml up -d
+# Public UI regression (Chrome channel when available):
+ADS_PUBLIC_URL=http://localhost:3030 ADS_USE_CHROME=1 \
+  node plugins/academy-dan-schedule/bin/public-ui-regression.mjs
 ```
 
-Idempotent on directory codes; does not wipe user data; not for production auto-run.
-
----
-
-## 7. E2E results (local)
-
-| Check | Result |
-|-------|--------|
-| Smoke P1 script `bin/e2e-smoke.php` | PASS (rename immutable, revision 409, replacement new version, stale draft blocked, public DTO) |
-| Public `/raspisanie/` | 200; 27 groups; published notice; live lessons from snapshot |
-| Admin matrix as dispatcher | Menu + matrix for 27×5; publish/copy/replace controls present |
-| Caps | dispatcher has ads_* edit/publish/replace; no manage_options |
-| Home finder/replacements | Uses plugin directories/replacements when active |
-
-Evidence:
-
-- `docs/evidence/phase-2-schedule/public-schedule-desktop.png`
-- `docs/evidence/phase-2-schedule/admin-matrix-desktop.png`
-
----
-
-## 8. Known limitations
-
-- Availability UI is data-model ready; admin CRUD for availability rows is minimal (API/table exist; rich UI later).
-- Preferred-room warnings shown in conflict payload; matrix UX for warnings is basic.
-- Excel import/export, odd/even polish, free-room search, remember-last-view deferred.
-- Demo bell times are fictional.
-- Local user `dispatcher_demo` is for lab only — rotate/remove before production.
-
----
-
-## 9. Codex audit SHA
-
-Provide the tip commit of `feature/schedule-engine` after the MVP implementation commits in this branch (see git log). Do not merge/push until owner + Codex review.
+Server deploy: **never** rely on host `git pull` alone — copy runtime trees into `academy_dan_wp_data` per `docs/DEPLOY_PHASE_2.md`.

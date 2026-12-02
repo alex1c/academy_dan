@@ -1,120 +1,193 @@
-# Deploy Phase 2 — schedule plugin to test server
+# Deploy Phase 2 — schedule plugin / theme to the test server
 
 **Audience:** technical operator with owner authorization.  
 **Do not** SSH, push, merge, or disable test protection until the owner explicitly opens that phase.  
-**Do not** treat deferred security items as done.
+**Do not** treat deferred security items or an independent audit as done.
 
-Baseline documentation commit for Phase 2.1 start: `e828005…` (see git history for tip SHA after docs land).
+**Accepted public-demo baseline (owner, 2026-12-02):**  
+`fd0bf9ee894a9b3a7643f4a4aac660f5ff5ede11` — plugin **0.2.6**, theme **0.3.5**.  
+Closeout: `docs/PHASE_2_CLOSEOUT.md`.
+
+---
+
+## Critical server fact (read first)
+
+On the **server**, WordPress document root lives in the **persistent Docker named volume**  
+`academy_dan_wp_data` → `/var/www/html` inside the `wordpress` container  
+(see `compose.yaml` `volumes: wp_data`).
+
+That is **different from local Windows**, where `compose.local.yaml` bind-mounts
+`plugins/academy-dan-schedule` and `themes/academy-dan-child` from the git tree.
+
+Therefore on the server:
+
+| Action | Sufficient? |
+|--------|-------------|
+| `git pull` in `/opt/academy_dan` | **No** — updates the host checkout only |
+| `docker compose exec … apachectl -k graceful` alone | **No** — reloads PHP/Apache but not files in the volume |
+| Copy runtime plugin/theme into the volume, then graceful reload | **Yes** |
+
+**Never** copy plugin `bin/` (regression/repro/seed helper scripts) into the public runtime tree.
 
 ---
 
 ## 0. Preconditions
 
 - [ ] Owner approved deploy window  
-- [ ] Access to server backup scripts / UpdraftPlus as applicable  
-- [ ] Release artifact: git tag or agreed SHA of `feature/schedule-engine`  
-- [ ] Local acceptance: `docs/DEMO_TEST_CHECKLIST_RU.md` green on a clean check  
-- [ ] Secrets stay out of Git (`.env`, dumps, keys)
+- [ ] Access to `scripts/pre-upgrade-backup.sh` / host backup root  
+- [ ] Agreed git SHA (or tag) on `feature/schedule-engine`  
+- [ ] Secrets stay out of Git (`.env`, dumps, keys)  
+- [ ] Residual production gates reviewed (`docs/PHASE_1_5_ACCEPTANCE.md` §4) — listed as residual risk, not “closed”
 
 ---
 
-## 1. Backup before install
+## 1. Pre-upgrade backup (mandatory)
 
-1. Notify dispatchers of a short freeze on schedule edits.  
-2. Server-side consistent backup (preferred): follow `docs/RECOVERY_GUIDE_RU.md` / pre-upgrade backup script.  
-3. Optional WordPress-level: UpdraftPlus manual run.  
-4. Record backup set id / timestamp in the deploy log.
+```bash
+cd /opt/academy_dan
+./scripts/pre-upgrade-backup.sh
+```
 
-Without a verified backup, **stop**.
+Record the backup set id / timestamp. Without a verified backup, **stop**.
 
----
-
-## 2. Install / update plugin and theme assets
-
-1. Deploy `plugins/academy-dan-schedule/` (and child theme if menus/help fallback changed).  
-2. Ensure Compose/image pins unchanged unless this deploy intentionally includes infra (default: **no**).  
-3. Activate plugin if first install: WP Admin → Plugins, or WP-CLI `plugin activate academy-dan-schedule`.  
-4. Confirm `ADS_VERSION` / `ADS_DB_VERSION` match the release notes.
+Optional: UpdraftPlus manual run in addition to the host set.
 
 ---
 
-## 3. Safe database migrations
+## 2. Fetch the feature branch (explicit refspec)
 
-1. Load any admin screen or run a WP bootstrap so `ADS_DB::maybe_upgrade()` runs.  
-2. Confirm no PHP fatals in logs.  
-3. Spot-check tables used by the schedule plugin (directories, weeks, versions, change log).  
-4. If migration fails: **do not** continue seeding — restore from §1 and escalate.
+Do **not** assume a tracking branch already exists on the server.
 
-Migrations must be forward-only and idempotent as shipped; do not hand-edit production rows to “fix” schema.
+```bash
+cd /opt/academy_dan
+git fetch origin 'refs/heads/feature/schedule-engine:refs/remotes/origin/feature/schedule-engine'
+git checkout -B feature/schedule-engine origin/feature/schedule-engine
+# Verify tip
+git rev-parse HEAD
+# Expect (or later agreed SHA): fd0bf9ee894a9b3a7643f4a4aac660f5ff5ede11
+```
 
----
+If the checkout already tracks the branch:
 
-## 4. Demo data (test server only)
-
-1. Use the plugin/demo seed paths agreed for the test environment (never overwrite owner production weeks casually).  
-2. Prefer dedicated demo weeks and demo users (`dispatcher` role).  
-3. After demos, remove throwaway weeks if the environment is shared.  
-4. Do **not** leave passwords in tickets or public docs.
-
-On local Windows the owner draft week must remain untouched; mutating drills use isolated weeks (see prior ops notes / `bin/*isolated*`).
-
----
-
-## 5. Roles and capabilities
-
-1. Run capability ensure (plugin boot / activation): administrator has full `ads_*` set; dispatcher has `ADS_Caps::DISPATCHER` only.  
-2. Confirm dispatcher **lacks** `manage_options`, plugin install, and user edit.  
-3. Confirm «Инструкция админа» (`ads-help-admin`) is invisible/forbidden without `manage_options`.  
-4. Confirm «Инструкция» (`ads-help`) works for dispatcher.  
-5. Create or verify demo dispatcher login; force password change policy as required by academy.
+```bash
+git fetch origin feature/schedule-engine
+git merge --ff-only origin/feature/schedule-engine
+git rev-parse HEAD
+```
 
 ---
 
-## 6. Public pages
+## 3. Copy runtime files into the WordPress volume
 
-1. Run or re-run `scripts/wp-portal-seed.sh` if pages/menus missing (safe to re-run).  
-   This is the **canonical** way to create `/pomoshch/` («Помощь») with `[academy_dan_help]` and the menu item — no manual SQL / DB edits.  
-2. Verify: Главная, Расписание, Замены, Новости, Объявления, Контакты, **Помощь**.  
-3. Shortcode `[academy_dan_help]` renders on `/pomoshch/`.  
-4. Public schedule filters by group / teacher / room correctly.  
-5. Mobile ~390 px layout usable.  
-6. Fallback menu in the child theme also lists «Помощь» if a WP menu is not assigned yet.
+Copy **only** runtime plugin/theme trees. Exclude tests and helper bins.
+
+Suggested approach (from host, with Compose project up):
+
+```bash
+cd /opt/academy_dan
+
+# Plugin runtime (exclude bin/ and local evidence)
+docker compose --env-file .env -f compose.yaml exec -T wordpress \
+  bash -lc 'rm -rf /tmp/ads_in && mkdir -p /tmp/ads_in'
+docker compose --env-file .env -f compose.yaml cp \
+  plugins/academy-dan-schedule/. wordpress:/tmp/ads_in/academy-dan-schedule
+docker compose --env-file .env -f compose.yaml exec -T wordpress \
+  bash -lc 'rm -rf /tmp/ads_in/academy-dan-schedule/bin \
+    && rm -rf /var/www/html/wp-content/plugins/academy-dan-schedule \
+    && mv /tmp/ads_in/academy-dan-schedule /var/www/html/wp-content/plugins/academy-dan-schedule \
+    && chown -R www-data:www-data /var/www/html/wp-content/plugins/academy-dan-schedule'
+
+# Child theme runtime
+docker compose --env-file .env -f compose.yaml exec -T wordpress \
+  bash -lc 'rm -rf /tmp/theme_in && mkdir -p /tmp/theme_in'
+docker compose --env-file .env -f compose.yaml cp \
+  themes/academy-dan-child/. wordpress:/tmp/theme_in/academy-dan-child
+docker compose --env-file .env -f compose.yaml exec -T wordpress \
+  bash -lc 'rm -rf /var/www/html/wp-content/themes/academy-dan-child \
+    && mv /tmp/theme_in/academy-dan-child /var/www/html/wp-content/themes/academy-dan-child \
+    && chown -R www-data:www-data /var/www/html/wp-content/themes/academy-dan-child'
+```
+
+Equivalent `rsync`/`tar` pipelines are fine if they:
+
+1. Write into the **volume** path used by the running container  
+2. **Omit** `plugins/academy-dan-schedule/bin/`  
+3. Preserve ownership suitable for Apache (`www-data`)
+
+Confirm versions inside the container:
+
+```bash
+docker compose --env-file .env -f compose.yaml exec -T wordpress \
+  bash -lc 'grep -E "Version:|ADS_VERSION" \
+    /var/www/html/wp-content/plugins/academy-dan-schedule/academy-dan-schedule.php \
+    /var/www/html/wp-content/themes/academy-dan-child/style.css | head'
+```
+
+Expect plugin **0.2.6** and theme **0.3.5** for the accepted baseline (or the release notes for a newer SHA).
 
 ---
 
-## 7. No leakage of internal notes / replacement reasons
+## 4. Reload application (after copy)
 
-1. Create a test replacement with a distinctive internal reason string **on an isolated week**.  
-2. Fetch public schedule/replacements JSON and HTML.  
-3. Assert the distinctive string is **absent**.  
-4. Clean up the isolated week.  
-5. Spot-check that staff UI still shows the internal reason.
+```bash
+docker compose --env-file .env -f compose.yaml exec -T wordpress apachectl -k graceful
+# Confirm health
+docker compose --env-file .env -f compose.yaml ps
+```
+
+Do **not** use `docker compose down -v`. Recreate the WordPress container only if required — **without** `-v`.
 
 ---
 
-## 8. Rollback plan
+## 5. Database migrations
+
+1. Load any admin schedule screen or WP bootstrap so `ADS_DB::maybe_upgrade()` runs.  
+2. Confirm no PHP fatals.  
+3. If migration fails: restore from §1; do not “fix” schema by hand.
+
+---
+
+## 6. Demo data (explicit confirm only)
+
+- Default seed **must not** overwrite a dense demo week.  
+- Admin: **Расписание → Сервис (демо)** with checkbox «Перезаписать» only when intentional.  
+- CLI: `wp ads seed-demo --force` or `ADS_CONFIRM_FORCE_SEED=YES` for `bin/force-seed-demo.php` — **operator machine / WP-CLI**, not a public web path.  
+- Prefer isolated demo weeks; never wipe owner production weeks casually.
+
+---
+
+## 7. Roles, public pages, leakage checks
+
+Unchanged intent from earlier Phase 2 deploy notes:
+
+- Dispatcher lacks `manage_options` / plugin install / user edit.  
+- Public pages via `scripts/wp-portal-seed.sh` if missing (incl. `/pomoshch/`).  
+- Internal replacement reasons never on public HTML/JSON.  
+- Mobile schedule day switch shows **different lesson titles** when data differs by day.
+
+---
+
+## 8. Rollback
 
 | Trigger | Action |
 |---------|--------|
-| PHP fatal / white screen | Disable plugin via WP-CLI or rename plugin dir; restore previous plugin files |
-| Bad migration / data | Restore DB (+ files if needed) from §1 backup with `ACADEMY_CONFIRM=YES` gates |
-| Public content wrong | Unpublish week / undo replacement; fix and republish |
-| Full site broken | Follow `docs/ROLLBACK.md` / `docs/RECOVERY_GUIDE_RU.md` |
-
-Record rollback decision and time in the deploy log.
+| Bad plugin/theme files | Restore previous trees into the volume from backup / prior copy; graceful reload |
+| Bad migration / data | Restore DB (+ files if needed) with `ACADEMY_CONFIRM=YES` |
+| Full site broken | `docs/ROLLBACK.md` / `docs/RECOVERY_GUIDE_RU.md` |
 
 ---
 
-## 9. Conditions for opening public access
+## 9. Conditions for opening broader public access
 
-Public (or wider academy) access is allowed only when **all** are true:
+All must remain true / owner-authorized:
 
 - [ ] Owner explicitly authorizes opening  
 - [ ] Backup + rollback path verified  
-- [ ] Demo checklist passed  
+- [ ] Demo / acceptance checks passed  
 - [ ] No secrets on public pages  
-- [ ] Test-site protection policy decided (keep basic auth / IP allowlist **until** owner says otherwise — default: **keep protection**)  
-- [ ] Deferred security backlog reviewed; remaining items listed as residual risk, not “done”
+- [ ] Test-site protection policy decided (**default: keep** Basic Auth / allowlist until owner says otherwise)  
+- [ ] Deferred security backlog listed as residual risk — **not** marked complete  
+- [ ] Independent audit **not** claimed passed by this deploy
 
 ---
 
@@ -124,9 +197,13 @@ Public (or wider academy) access is allowed only when **all** are true:
 Date:
 Operator:
 SHA:
-Backup set:
-Plugin version:
-Migration OK (Y/N):
+Backup set (pre-upgrade):
+Fetch refspec used:
+Plugin version in volume:
+Theme version in volume:
+bin/ excluded from copy (Y/N):
+Graceful reload (Y/N):
+Containers healthy (Y/N):
 Checklist OK (Y/N):
 Public protection still on (Y/N):
 Rollback needed (Y/N):

@@ -31,23 +31,11 @@
 
 ## Update server (no data loss)
 
-On the server host (after `git fetch` of this branch tip):
+**Outdated assumption:** host `git pull` + graceful reload is enough.  
+**Correct procedure:** `docs/DEPLOY_PHASE_2.md` — pre-upgrade backup, explicit feature fetch, **copy runtime plugin/theme into the Docker volume** (exclude `bin/`), then graceful reload.
 
-```bash
-cd /opt/academy_dan
-# Optional safety copy of previous plugin/theme trees if you deploy by copy.
-git checkout feature/schedule-engine
-git pull --ff-only
-
-# If the running stack bind-mounts plugin+theme from this checkout, reload PHP/opcache only:
-docker compose exec wordpress apachectl -k graceful
-# Or recreate the wordpress container WITHOUT -v:
-docker compose up -d --force-recreate wordpress
-```
-
-Verify asset query strings changed (`public-schedule.js?ver=0.2.4.<mtime>`, theme `0.3.3.<mtime>`).
-
-Hard-refresh Chrome (Ctrl+F5). No DB migration. No demo data wipe.
+Hard-refresh Chrome (Ctrl+F5). No DB migration. No demo data wipe.  
+Superseded by Phase 2.3 / 2.4 for BUG-01/BUG-02; kept for history.
 
 ## Local regression
 

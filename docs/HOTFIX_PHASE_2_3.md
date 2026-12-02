@@ -34,26 +34,20 @@ Versions: plugin **0.2.5**, theme **0.3.4**.
 
 ## Owner deploy (server)
 
-```bash
-cd /opt/academy_dan   # or your checkout path
-git fetch
-git checkout feature/schedule-engine
-git pull --ff-only
+**Superseded deploy truth:** see `docs/DEPLOY_PHASE_2.md`.  
+Server WordPress is on named volume `academy_dan_wp_data` — host `git pull` does **not** refresh runtime files. Copy plugin/theme into the volume (**never** copy `bin/` test scripts), then graceful reload. Always run `./scripts/pre-upgrade-backup.sh` first.
 
-docker compose exec wordpress apachectl -k graceful
-# or: docker compose up -d --force-recreate wordpress
-```
-
-**Required for BUG-02 visibility on demo data** (owner-run; changes demo lessons only):
+**Required for BUG-02 visibility on demo data** (owner-run; changes demo lessons only; needs confirm):
 
 ```bash
-docker compose exec wordpress php wp-content/plugins/academy-dan-schedule/bin/force-seed-demo.php
-# expect: FORCE_SEED_DISTINCT_DAYS_OK
-# or: wp ads seed-demo --force
-# or: WP admin → Schedule → seed demo
+# Prefer admin: Расписание → Сервис (демо) + checkbox «Перезаписать»
+# or WP-CLI: wp ads seed-demo --force
+# or:
+ADS_CONFIRM_FORCE_SEED=YES docker compose exec -T wordpress \
+  php wp-content/plugins/academy-dan-schedule/bin/force-seed-demo.php
 ```
 
-Hard-refresh Chrome (Ctrl+F5). Verify asset versions `0.2.5.*` / `0.3.4.*`.
+Note: `bin/force-seed-demo.php` is a **developer/operator** helper — do not leave it as a public web endpoint; Phase 2.4 deploy excludes `bin/` from the runtime volume copy.
 
 ## Local regression
 

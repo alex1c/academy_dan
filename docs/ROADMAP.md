@@ -62,12 +62,22 @@
 - `feature/phase-1-6-portal-design` merged to `main` and pushed; see `docs/PHASE_1_CLOSEOUT.md`.
 - Status: COMPLETE FOR DEVELOPMENT; production gates remain.
 
-## Phase 2–5 — Schedule MVP (combined delivery)
+## Phase 2 — Schedule MVP + public portal (closed 2026-12-02)
 
 - Architecture + Codex P1 contracts in `docs/SCHEDULE_ARCHITECTURE.md`.
-- Working plugin `academy-dan-schedule`: directories, editor matrix, conflicts, publish, replacements, history, public DTO, demo seed.
-- Report: `docs/PHASE_2_MVP_REPORT.md`.
-- Deferred still: Excel, free-room search, odd/even polish, remember-last-view, practice windows, room types/capacity.
+- Plugin `academy-dan-schedule` + child theme public SSR UI; owner-accepted on https://node.forest-music.ru/.
+- Accepted tip: `fd0bf9ee894a9b3a7643f4a4aac660f5ff5ede11` (plugin **0.2.6**, theme **0.3.5**) on `feature/schedule-engine`.
+- Closeout: `docs/PHASE_2_CLOSEOUT.md` · MVP inventory: `docs/PHASE_2_MVP_REPORT.md` · decisions: `docs/DECISION_LOG.md`.
+- Deploy truth for server volume copy: `docs/DEPLOY_PHASE_2.md` (git pull alone is insufficient).
+- BUG-01 / BUG-02: owner **PASS** (Adblock `ad-*` false positive; mobile days after SSR + distinct demo data).
+- **`main` not merged yet** — owner merge gate remains.
+- Production gates from Phase 1.5 **still open**; independent audit **not** declared passed.
+
+### Phase 2.x residual / deferred product (do not start without owner)
+
+- Excel import/export; free-room search; odd/even polish; remember-last-view; practice windows; richer room types/capacity UX.
+- Availability admin CRUD polish; preferred-room warning UX in matrix.
+- Broader public launch only after production gates (§ Phase 1.5).
 
 ## Phase 1.3 — Deferred WordPress tooling (optional)
 

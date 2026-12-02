@@ -34,13 +34,15 @@ Versions: plugin **0.2.6**, theme **0.3.5**.
 
 ## Owner deploy
 
-```bash
-cd /opt/academy_dan
-git fetch && git checkout feature/schedule-engine && git pull --ff-only
-docker compose exec wordpress apachectl -k graceful
-```
+**Server uses a persistent Docker volume for WordPress.** `git pull` + graceful reload alone do **not** update the live plugin/theme. Follow `docs/DEPLOY_PHASE_2.md`:
 
-Hard-refresh Chrome **with Adblock Plus still enabled**. Confirm home + `/raspisanie/` show main content. No DB migration. Demo reseed only if you intentionally want it (Service page / `--force`).
+1. `./scripts/pre-upgrade-backup.sh`  
+2. Explicit fetch of `feature/schedule-engine`  
+3. Copy **runtime** plugin + theme into `academy_dan_wp_data` (**exclude** `plugins/.../bin/`)  
+4. `apachectl -k graceful`  
+5. Hard-refresh Chrome **with Adblock Plus still enabled**
+
+No DB migration for this hotfix. Demo reseed only with explicit confirm (Service page / `--force`).
 
 ## Local regression
 
