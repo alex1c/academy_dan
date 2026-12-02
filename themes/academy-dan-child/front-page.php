@@ -7,7 +7,7 @@
 
 get_header('portal');
 ?>
-<main id="ad-main">
+<main id="academy-main">
 	<?php get_template_part('template-parts/home', 'hero'); ?>
 	<?php get_template_part('template-parts/home', 'quick-access'); ?>
 	<?php get_template_part('template-parts/home', 'replacements'); ?>

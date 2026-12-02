@@ -10,13 +10,13 @@ if (!defined('ABSPATH')) {
 }
 
 $brand = academy_dan_branding();
-$footer_class = 'ad-site-footer';
+$footer_class = 'academy-site-footer';
 if (!is_front_page()) {
 	$footer_class .= ' is-compact';
 }
 ?>
 <footer class="<?php echo esc_attr($footer_class); ?>" role="contentinfo">
-	<div class="ad-shell ad-footer-grid">
+	<div class="academy-shell academy-footer-grid">
 		<div>
 			<h2><?php echo esc_html($brand['org_short']); ?></h2>
 			<p><?php echo esc_html($brand['portal_name']); ?></p>
@@ -51,7 +51,7 @@ if (!is_front_page()) {
 			?>
 		</div>
 	</div>
-	<div class="ad-shell ad-footer-note">
+	<div class="academy-shell academy-footer-note">
 		<?php echo esc_html($brand['demo_notice']); ?>
 	</div>
 </footer>

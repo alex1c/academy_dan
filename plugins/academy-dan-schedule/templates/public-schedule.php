@@ -71,24 +71,24 @@ foreach ($weeks as $w) {
 }
 ?>
 <div
-	class="ad-schedule"
-	data-ad-schedule
-	data-ads-ssr="1"
-	data-ads-bound="1"
-	data-ad-view="<?php echo esc_attr($view); ?>"
-	data-ad-entity="<?php echo esc_attr($entity); ?>"
-	data-ad-week="<?php echo esc_attr($week_id); ?>"
-	data-ad-day="<?php echo esc_attr((string) $day_index); ?>"
+	class="academy-schedule"
+	data-academy-schedule
+	data-academy-ssr="1"
+	data-academy-bound="1"
+	data-academy-view="<?php echo esc_attr($view); ?>"
+	data-academy-entity="<?php echo esc_attr($entity); ?>"
+	data-academy-week="<?php echo esc_attr($week_id); ?>"
+	data-academy-day="<?php echo esc_attr((string) $day_index); ?>"
 >
 	<?php if (!empty($payload['notice'])) : ?>
-		<div class="ad-alert ad-alert--empty" role="status" data-ad-schedule-notice>
+		<div class="academy-alert academy-alert--empty" role="status" data-academy-schedule-notice>
 			<?php echo esc_html((string) $payload['notice']); ?>
 		</div>
 	<?php endif; ?>
 
-	<div class="ad-schedule-toolbar">
-		<div class="ad-schedule-toolbar__row ad-schedule-toolbar__row--main">
-			<div class="ad-seg" role="tablist" aria-label="<?php esc_attr_e('Тип расписания', 'academy-dan-schedule'); ?>">
+	<div class="academy-schedule-toolbar">
+		<div class="academy-schedule-toolbar__row academy-schedule-toolbar__row--main">
+			<div class="academy-seg" role="tablist" aria-label="<?php esc_attr_e('Тип расписания', 'academy-dan-schedule'); ?>">
 				<?php foreach (array('groups' => 'Группы', 'teachers' => 'Преподаватели', 'rooms' => 'Кабинеты') as $mode => $label) : ?>
 					<?php
 					$selected = ($view === $mode);
@@ -110,19 +110,19 @@ foreach ($weeks as $w) {
 					<a
 						role="tab"
 						href="<?php echo esc_url($href); ?>"
-						data-ad-schedule-tab="<?php echo esc_attr($mode); ?>"
+						data-academy-schedule-tab="<?php echo esc_attr($mode); ?>"
 						aria-selected="<?php echo $selected ? 'true' : 'false'; ?>"
 					><?php echo esc_html($label); ?></a>
 				<?php endforeach; ?>
 			</div>
 
-			<form class="ad-schedule-entity-form" method="get" action="<?php echo esc_url($base_url); ?>">
+			<form class="academy-schedule-entity-form" method="get" action="<?php echo esc_url($base_url); ?>">
 				<input type="hidden" name="view" value="<?php echo esc_attr($view); ?>">
 				<input type="hidden" name="week" value="<?php echo esc_attr($week_id); ?>">
 				<input type="hidden" name="ads_day" value="<?php echo esc_attr((string) $day_index); ?>">
 				<label>
-					<span class="ad-finder__label" data-ad-entity-label><?php echo esc_html($label_for_view($view)); ?></span>
-					<select class="ad-select" name="entity" data-ad-entity-select>
+					<span class="academy-finder__label" data-academy-entity-label><?php echo esc_html($label_for_view($view)); ?></span>
+					<select class="academy-select" name="entity" data-academy-entity-select>
 						<?php foreach ($entities as $item) : ?>
 							<option
 								value="<?php echo esc_attr((string) ($item['id'] ?? '')); ?>"
@@ -132,53 +132,53 @@ foreach ($weeks as $w) {
 					</select>
 				</label>
 				<noscript>
-					<button type="submit" class="ad-btn ad-btn--primary">Показать</button>
+					<button type="submit" class="academy-btn academy-btn--primary">Показать</button>
 				</noscript>
 			</form>
 
-			<div class="ad-week-nav" aria-label="Навигация по неделям">
+			<div class="academy-week-nav" aria-label="Навигация по неделям">
 				<a
 					href="<?php echo esc_url(ADS_Public::schedule_url(array('view' => $view, 'entity' => $entity, 'week' => (string) ($prev_week['id'] ?? $week_id), 'day' => $day_index), $base_url)); ?>"
-					data-ad-week="prev"
+					data-academy-week="prev"
 					aria-label="Предыдущая неделя"
 				>←</a>
 				<a
 					href="<?php echo esc_url(ADS_Public::schedule_url(array('view' => $view, 'entity' => $entity, 'week' => $today_week_id, 'day' => ''), $base_url)); ?>"
-					data-ad-week="current"
+					data-academy-week="current"
 					aria-current="date"
 				>Сегодня</a>
 				<a
 					href="<?php echo esc_url(ADS_Public::schedule_url(array('view' => $view, 'entity' => $entity, 'week' => (string) ($next_week['id'] ?? $week_id), 'day' => $day_index), $base_url)); ?>"
-					data-ad-week="next"
+					data-academy-week="next"
 					aria-label="Следующая неделя"
 				>→</a>
-				<span class="ad-week-range" data-ad-week-range><?php echo esc_html((string) ($current_week['range_label'] ?? '')); ?></span>
+				<span class="academy-week-range" data-academy-week-range><?php echo esc_html((string) ($current_week['range_label'] ?? '')); ?></span>
 			</div>
 		</div>
 	</div>
 
-	<div class="ad-mobile-only" data-ad-mobile-schedule>
+	<div class="academy-mobile-only" data-academy-mobile-schedule>
 		<?php
 		if ($current_week) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helpers escape internally.
 			echo ADS_Public::render_mobile_html($current_week, $view, $entity, $day_index, $periods, $base_url, $nav);
 		} else {
-			echo '<div class="ad-alert ad-alert--empty" role="status">На выбранный период опубликованное расписание пока отсутствует.</div>';
+			echo '<div class="academy-alert academy-alert--empty" role="status">На выбранный период опубликованное расписание пока отсутствует.</div>';
 		}
 		?>
 	</div>
-	<div class="ad-desktop-only" data-ad-desktop-schedule>
+	<div class="academy-desktop-only" data-academy-desktop-schedule>
 		<?php
 		if ($current_week) {
 			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helpers escape internally.
 			echo ADS_Public::render_desktop_html($current_week, $view, $entity, $periods);
 		} else {
-			echo '<div class="ad-alert ad-alert--empty" role="status">На выбранный период опубликованное расписание пока отсутствует.</div>';
+			echo '<div class="academy-alert academy-alert--empty" role="status">На выбранный период опубликованное расписание пока отсутствует.</div>';
 		}
 		?>
 	</div>
 </div>
 
-<script type="application/json" id="ad-schedule-data">
+<script type="application/json" id="academy-schedule-data">
 <?php echo wp_json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>
 </script>

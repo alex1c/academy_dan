@@ -31,11 +31,11 @@
 			return ''
 		}
 		var label = lesson.status_label || 'Изменение'
-		var cls = 'ad-chip ad-chip--replace'
+		var cls = 'academy-chip academy-chip--replace'
 		if (lesson.status === 'cancel') {
-			cls = 'ad-chip ad-chip--cancel'
+			cls = 'academy-chip academy-chip--cancel'
 		} else if (lesson.status === 'practice') {
-			cls = 'ad-chip ad-chip--practice'
+			cls = 'academy-chip academy-chip--practice'
 		}
 		return '<span class="' + cls + '">' + escapeHtml(label) + '</span>'
 	}
@@ -49,8 +49,8 @@
 	}
 
 	function initMobileNav() {
-		var toggle = document.querySelector('[data-ad-nav-toggle]')
-		var panel = document.querySelector('[data-ad-mobile-nav]')
+		var toggle = document.querySelector('[data-academy-nav-toggle]')
+		var panel = document.querySelector('[data-academy-mobile-nav]')
 		if (!toggle || !panel) {
 			return
 		}
@@ -73,7 +73,7 @@
 	}
 
 	function setEntityLabel(root, mode) {
-		var label = root.querySelector('[data-ad-entity-label]')
+		var label = root.querySelector('[data-academy-entity-label]')
 		if (label) {
 			label.textContent = entityLabelFor(mode)
 		}
@@ -127,7 +127,7 @@
 	}
 
 	function initHomeFinder() {
-		var root = document.querySelector('[data-ad-finder]')
+		var root = document.querySelector('[data-academy-finder]')
 		if (!root) {
 			return
 		}
@@ -137,12 +137,12 @@
 		} catch (e) {
 			entities = {}
 		}
-		var select = root.querySelector('[data-ad-finder-select]')
+		var select = root.querySelector('[data-academy-finder-select]')
 		var form = root.querySelector('form')
-		var tabs = root.querySelectorAll('[data-ad-finder-tab]')
-		var todayHost = root.querySelector('[data-ad-today-schedule]')
+		var tabs = root.querySelectorAll('[data-academy-finder-tab]')
+		var todayHost = root.querySelector('[data-academy-today-schedule]')
 		var scheduleUrl = root.getAttribute('data-schedule-api') || ''
-		var weekBtn = root.querySelector('[data-ad-week-link]')
+		var weekBtn = root.querySelector('[data-academy-week-link]')
 		var cachedWeeks = null
 		var cachedPeriods = null
 
@@ -187,13 +187,13 @@
 			if (!cachedWeeks || !cachedWeeks.length) {
 				// Phase 2.3: never wipe server-rendered «today» when REST fails / is slow.
 				if (
-					todayHost.getAttribute('data-ad-today-ssr') === '1' &&
+					todayHost.getAttribute('data-academy-today-ssr') === '1' &&
 					todayHost.innerHTML.trim().length > 0
 				) {
 					return
 				}
 				todayHost.innerHTML =
-					'<div class="ad-alert ad-alert--empty" role="status">Опубликованное расписание пока отсутствует.</div>'
+					'<div class="academy-alert academy-alert--empty" role="status">Опубликованное расписание пока отсутствует.</div>'
 				return
 			}
 			var today = cachedWeeks[0].today
@@ -218,7 +218,7 @@
 			})
 			if (!day) {
 				todayHost.innerHTML =
-					'<div class="ad-alert ad-alert--empty" role="status">Сегодня неучебный день или нет опубликованного дня.</div>'
+					'<div class="academy-alert academy-alert--empty" role="status">Сегодня неучебный день или нет опубликованного дня.</div>'
 				return
 			}
 			var lessons = filterLessonsByView(day.lessons, mode, entity).slice().sort(function (a, b) {
@@ -226,24 +226,24 @@
 			})
 			if (!lessons.length) {
 				todayHost.innerHTML =
-					'<div class="ad-alert ad-alert--empty" role="status">На сегодня занятий нет.</div>'
+					'<div class="academy-alert academy-alert--empty" role="status">На сегодня занятий нет.</div>'
 				return
 			}
-			var html = '<ul class="ad-today-list">'
+			var html = '<ul class="academy-today-list">'
 			lessons.forEach(function (lesson) {
 				var p = periods[lesson.pair] || { start: '—', end: '—' }
 				var lines = lessonLinesForView(lesson, mode)
 				html +=
-					'<li class="ad-today-item">' +
-					'<div class="ad-today-item__time">' +
+					'<li class="academy-today-item">' +
+					'<div class="academy-today-item__time">' +
 					escapeHtml(String(lesson.pair)) +
 					' пара · ' +
 					escapeHtml(p.start + '–' + p.end) +
 					'</div>' +
-					'<div class="ad-today-item__title">' +
+					'<div class="academy-today-item__title">' +
 					escapeHtml(lesson.title || '—') +
 					'</div>' +
-					'<div class="ad-today-item__meta">' +
+					'<div class="academy-today-item__meta">' +
 					escapeHtml(lines.line1) +
 					' · ' +
 					escapeHtml(lines.line2) +
@@ -266,12 +266,12 @@
 
 		function setMode(mode, preferredEntity) {
 			tabs.forEach(function (tab) {
-				var on = tab.getAttribute('data-ad-finder-tab') === mode
+				var on = tab.getAttribute('data-academy-finder-tab') === mode
 				tab.setAttribute('aria-selected', on ? 'true' : 'false')
 				tab.classList.toggle('is-active', on)
 			})
 			root.setAttribute('data-mode', mode)
-			var viewInput = root.querySelector('[data-ad-finder-view]')
+			var viewInput = root.querySelector('[data-academy-finder-view]')
 			if (viewInput) {
 				viewInput.value = mode
 			}
@@ -282,7 +282,7 @@
 
 		tabs.forEach(function (tab) {
 			tab.addEventListener('click', function () {
-				setMode(tab.getAttribute('data-ad-finder-tab'))
+				setMode(tab.getAttribute('data-academy-finder-tab'))
 			})
 		})
 		select.addEventListener('change', function () {
@@ -329,15 +329,15 @@
 	}
 
 	function initScheduleDemo() {
-		var root = document.querySelector('[data-ad-schedule]')
-		var dataNode = document.getElementById('ad-schedule-data')
+		var root = document.querySelector('[data-academy-schedule]')
+		var dataNode = document.getElementById('academy-schedule-data')
 		if (!root || !dataNode) {
 			return
 		}
 		// Plugin SSR / already-bound schedule: never rebuild mounts (BUG-01 hardening).
 		if (
-			root.getAttribute('data-ads-bound') === '1' ||
-			root.getAttribute('data-ads-ssr') === '1'
+			root.getAttribute('data-academy-bound') === '1' ||
+			root.getAttribute('data-academy-ssr') === '1'
 		) {
 			return
 		}
@@ -367,12 +367,12 @@
 		})
 
 		var periods = periodMap(data.periods || [])
-		var tabs = root.querySelectorAll('[data-ad-schedule-tab]')
-		var select = root.querySelector('[data-ad-entity-select]')
-		var rangeEl = root.querySelector('[data-ad-week-range]')
-		var mobileMount = root.querySelector('[data-ad-mobile-schedule]')
-		var desktopMount = root.querySelector('[data-ad-desktop-schedule]')
-		var noticeEl = root.querySelector('[data-ad-schedule-notice]')
+		var tabs = root.querySelectorAll('[data-academy-schedule-tab]')
+		var select = root.querySelector('[data-academy-entity-select]')
+		var rangeEl = root.querySelector('[data-academy-week-range]')
+		var mobileMount = root.querySelector('[data-academy-mobile-schedule]')
+		var desktopMount = root.querySelector('[data-academy-desktop-schedule]')
+		var noticeEl = root.querySelector('[data-academy-schedule-notice]')
 
 		function currentWeek() {
 			return data.weeks[state.weekIndex] || data.weeks[0]
@@ -419,7 +419,7 @@
 		function lessonHtml(lesson) {
 			var p = periods[lesson.pair] || { start: '—', end: '—' }
 			var lines = lessonLinesForView(lesson, state.view)
-			var cls = 'ad-lesson-card'
+			var cls = 'academy-lesson-card'
 			if (lesson.status === 'replace_teacher' || lesson.status === 'replace_room') {
 				cls += ' is-replace'
 			} else if (lesson.status === 'cancel') {
@@ -429,14 +429,14 @@
 			}
 			return (
 				'<article class="' + cls + '">' +
-					'<div class="ad-lesson-card__head">' +
-						'<span class="ad-lesson-card__pair">' + escapeHtml(String(lesson.pair)) + ' пара</span>' +
-						'<span class="ad-lesson-card__time">' + escapeHtml(p.start + '–' + p.end) + '</span>' +
+					'<div class="academy-lesson-card__head">' +
+						'<span class="academy-lesson-card__pair">' + escapeHtml(String(lesson.pair)) + ' пара</span>' +
+						'<span class="academy-lesson-card__time">' + escapeHtml(p.start + '–' + p.end) + '</span>' +
 					'</div>' +
-					'<div class="ad-status-line">' + statusChip(lesson) + '</div>' +
-					'<h3 class="ad-lesson-card__title">' + escapeHtml(lesson.title) + '</h3>' +
-					'<p class="ad-lesson-card__teacher">' + escapeHtml(lines.line1) + '</p>' +
-					'<span class="ad-lesson-card__room">' + escapeHtml(lines.line2) + '</span>' +
+					'<div class="academy-status-line">' + statusChip(lesson) + '</div>' +
+					'<h3 class="academy-lesson-card__title">' + escapeHtml(lesson.title) + '</h3>' +
+					'<p class="academy-lesson-card__teacher">' + escapeHtml(lines.line1) + '</p>' +
+					'<span class="academy-lesson-card__room">' + escapeHtml(lines.line2) + '</span>' +
 				'</article>'
 			)
 		}
@@ -444,7 +444,7 @@
 		function renderMobile(week) {
 			if (!week.published) {
 				mobileMount.innerHTML =
-					'<div class="ad-unpublished" role="status">' +
+					'<div class="academy-unpublished" role="status">' +
 						'<h2>Расписание не опубликовано</h2>' +
 						'<p>На выбранную неделю расписание ещё не опубликовано.</p>' +
 					'</div>'
@@ -463,12 +463,12 @@
 				})
 			}
 
-			var tabsHtml = '<div class="ad-day-tabs" role="tablist" aria-label="Учебные дни">'
+			var tabsHtml = '<div class="academy-day-tabs" role="tablist" aria-label="Учебные дни">'
 			days.forEach(function (day, idx) {
 				var selected = idx === state.dayIndex
 				var todayCls = day.date === week.today ? ' is-today' : ''
 				tabsHtml +=
-					'<button type="button" role="tab" class="' + todayCls.trim() + '" data-ad-day-index="' + idx + '" aria-selected="' + (selected ? 'true' : 'false') + '">' +
+					'<button type="button" role="tab" class="' + todayCls.trim() + '" data-academy-day-index="' + idx + '" aria-selected="' + (selected ? 'true' : 'false') + '">' +
 						escapeHtml(day.weekday) +
 						'<small>' + escapeHtml(formatRuDate(day.date)) + '</small>' +
 					'</button>'
@@ -479,21 +479,21 @@
 			var lessons = filterLessons(day ? day.lessons : [])
 			var body = ''
 			if (!day) {
-				body = '<div class="ad-alert ad-alert--empty">Нет данных</div>'
+				body = '<div class="academy-alert academy-alert--empty">Нет данных</div>'
 			} else if (!lessons.length) {
-				body = '<div class="ad-alert ad-alert--empty">Нет занятий</div>'
+				body = '<div class="academy-alert academy-alert--empty">Нет занятий</div>'
 			} else {
 				body = lessons.map(lessonHtml).join('')
 			}
 
 			mobileMount.innerHTML =
 				tabsHtml +
-				'<div class="ad-schedule-panel" role="tabpanel" data-ad-day-panel="' +
+				'<div class="academy-schedule-panel" role="tabpanel" data-academy-day-panel="' +
 				state.dayIndex +
 				'">' +
-					'<h2 class="ad-day-heading">' +
+					'<h2 class="academy-day-heading">' +
 					escapeHtml((day && day.weekday_full) || '') +
-					' <span class="ad-day-heading__date">' +
+					' <span class="academy-day-heading__date">' +
 					escapeHtml(day ? formatRuDate(day.date) : '') +
 					'</span></h2>' +
 					body +
@@ -501,15 +501,15 @@
 		}
 
 		// Delegate once — survives innerHTML redraws (mobile day tabs).
-		if (!mobileMount.getAttribute('data-ad-day-delegated')) {
-			mobileMount.setAttribute('data-ad-day-delegated', '1')
+		if (!mobileMount.getAttribute('data-academy-day-delegated')) {
+			mobileMount.setAttribute('data-academy-day-delegated', '1')
 			mobileMount.addEventListener('click', function (ev) {
-				var btn = ev.target && ev.target.closest ? ev.target.closest('[data-ad-day-index]') : null
+				var btn = ev.target && ev.target.closest ? ev.target.closest('[data-academy-day-index]') : null
 				if (!btn || !mobileMount.contains(btn)) {
 					return
 				}
 				ev.preventDefault()
-				var idx = parseInt(btn.getAttribute('data-ad-day-index'), 10)
+				var idx = parseInt(btn.getAttribute('data-academy-day-index'), 10)
 				if (isNaN(idx) || idx === state.dayIndex) {
 					return
 				}
@@ -521,7 +521,7 @@
 		function renderDesktop(week) {
 			if (!week.published) {
 				desktopMount.innerHTML =
-					'<div class="ad-unpublished" role="status">' +
+					'<div class="academy-unpublished" role="status">' +
 						'<h2>Расписание не опубликовано</h2>' +
 						'<p>На выбранную неделю расписание ещё не опубликовано.</p>' +
 					'</div>'
@@ -532,10 +532,10 @@
 			var pairs = (data.periods || []).map(function (p) { return p.pair })
 
 			/* table-layout:fixed + single timed column width → day columns share remainder equally */
-			var html = '<div class="ad-week-table-wrap" tabindex="0"><table class="ad-week-table"><colgroup>'
-			html += '<col class="ad-time-col" style="width:5.75rem">'
+			var html = '<div class="academy-week-table-wrap" tabindex="0"><table class="academy-week-table"><colgroup>'
+			html += '<col class="academy-time-col" style="width:5.75rem">'
 			days.forEach(function () {
-				html += '<col class="ad-day-col">'
+				html += '<col class="academy-day-col">'
 			})
 			html += '</colgroup><thead><tr><th scope="col">Пара</th>'
 			days.forEach(function (day) {
@@ -551,7 +551,7 @@
 			pairs.forEach(function (pair) {
 				var p = periods[pair]
 				html +=
-					'<tr><th scope="row" class="ad-time-col">' +
+					'<tr><th scope="row" class="academy-time-col">' +
 						escapeHtml(String(pair)) + '<br>' + escapeHtml(p.start + '–' + p.end) +
 					'</th>'
 				days.forEach(function (day) {
@@ -573,13 +573,13 @@
 					}
 					html += '<td class="' + tdClass.join(' ') + '">'
 					if (!lesson) {
-						html += '<span class="ad-cell-empty"></span>'
+						html += '<span class="academy-cell-empty"></span>'
 					} else {
 						html +=
-							'<div class="ad-cell-lesson">' +
-								'<div class="ad-cell-lesson__title">' + escapeHtml(lesson.title) + '</div>' +
-								'<div class="ad-cell-lesson__teacher">' + escapeHtml(lessonLinesForView(lesson, state.view).line1) + '</div>' +
-								'<span class="ad-cell-lesson__room">' + escapeHtml(lessonLinesForView(lesson, state.view).line2) + '</span>' +
+							'<div class="academy-cell-lesson">' +
+								'<div class="academy-cell-lesson__title">' + escapeHtml(lesson.title) + '</div>' +
+								'<div class="academy-cell-lesson__teacher">' + escapeHtml(lessonLinesForView(lesson, state.view).line1) + '</div>' +
+								'<span class="academy-cell-lesson__room">' + escapeHtml(lessonLinesForView(lesson, state.view).line2) + '</span>' +
 								statusChip(lesson) +
 							'</div>'
 					}
@@ -612,7 +612,7 @@
 				noticeEl.textContent = data.notice
 			}
 			tabs.forEach(function (tab) {
-				var on = tab.getAttribute('data-ad-schedule-tab') === state.view
+				var on = tab.getAttribute('data-academy-schedule-tab') === state.view
 				tab.setAttribute('aria-selected', on ? 'true' : 'false')
 			})
 			fillSelect()
@@ -622,7 +622,7 @@
 
 		tabs.forEach(function (tab) {
 			tab.addEventListener('click', function () {
-				state.view = tab.getAttribute('data-ad-schedule-tab')
+				state.view = tab.getAttribute('data-academy-schedule-tab')
 				setEntityLabel(root, state.view)
 				fillSelect()
 				state.entity = select.value
@@ -638,9 +638,9 @@
 			render()
 		})
 
-		root.querySelectorAll('[data-ad-week]').forEach(function (btn) {
+		root.querySelectorAll('[data-academy-week]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
-				var action = btn.getAttribute('data-ad-week')
+				var action = btn.getAttribute('data-academy-week')
 				if (action === 'prev') {
 					state.weekIndex = Math.max(0, state.weekIndex - 1)
 				} else if (action === 'next') {

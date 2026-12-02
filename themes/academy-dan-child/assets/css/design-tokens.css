@@ -60,68 +60,68 @@
 
 :root {
 	/* Approved working palette (not official academy corporate identity). */
-	--ad-navy: #102c49;
-	--ad-marine: #245681;
-	--ad-gold: #c5a367;
-	--ad-gold-ink: #5c4318;
-	--ad-light: #f1f5f9;
-	--ad-white: #ffffff;
+	--academy-navy: #102c49;
+	--academy-marine: #245681;
+	--academy-gold: #c5a367;
+	--academy-gold-ink: #5c4318;
+	--academy-light: #f1f5f9;
+	--academy-white: #ffffff;
 
 	/* Body ~16px; muted text kept AA-friendly on light surfaces. */
-	--ad-text: #142433;
-	--ad-text-muted: #3d4f63;
-	--ad-border: #c9d4e1;
-	--ad-surface: var(--ad-white);
-	--ad-surface-muted: #e8eef5;
-	--ad-focus: #1d6fb8;
+	--academy-text: #142433;
+	--academy-text-muted: #3d4f63;
+	--academy-border: #c9d4e1;
+	--academy-surface: var(--academy-white);
+	--academy-surface-muted: #e8eef5;
+	--academy-focus: #1d6fb8;
 
-	--ad-success: #1b5e42;
-	--ad-success-bg: #e5f4ec;
-	--ad-warning: #7a4e0f;
-	--ad-warning-bg: #f8efd9;
-	--ad-danger: #8f2424;
-	--ad-danger-bg: #f8e6e6;
-	--ad-info: var(--ad-marine);
-	--ad-info-bg: #e4eef7;
+	--academy-success: #1b5e42;
+	--academy-success-bg: #e5f4ec;
+	--academy-warning: #7a4e0f;
+	--academy-warning-bg: #f8efd9;
+	--academy-danger: #8f2424;
+	--academy-danger-bg: #f8e6e6;
+	--academy-info: var(--academy-marine);
+	--academy-info-bg: #e4eef7;
 
-	--ad-font-sans: "Manrope", "Segoe UI", "Noto Sans", sans-serif;
-	--ad-font-display: "Literata", "Iowan Old Style", Georgia, serif;
+	--academy-font-sans: "Manrope", "Segoe UI", "Noto Sans", sans-serif;
+	--academy-font-display: "Literata", "Iowan Old Style", Georgia, serif;
 
-	--ad-fs-body: 1rem;
-	--ad-fs-small: 0.875rem;
-	--ad-fs-meta: 0.8125rem;
-	--ad-lh: 1.55;
+	--academy-fs-body: 1rem;
+	--academy-fs-small: 0.875rem;
+	--academy-fs-meta: 0.8125rem;
+	--academy-lh: 1.55;
 
-	--ad-space-1: 0.25rem;
-	--ad-space-2: 0.5rem;
-	--ad-space-3: 0.75rem;
-	--ad-space-4: 1rem;
-	--ad-space-5: 1.5rem;
-	--ad-space-6: 2rem;
-	--ad-space-7: 2.75rem;
-	--ad-space-8: 3.5rem;
+	--academy-space-1: 0.25rem;
+	--academy-space-2: 0.5rem;
+	--academy-space-3: 0.75rem;
+	--academy-space-4: 1rem;
+	--academy-space-5: 1.5rem;
+	--academy-space-6: 2rem;
+	--academy-space-7: 2.75rem;
+	--academy-space-8: 3.5rem;
 
-	--ad-radius-sm: 0.25rem;
-	--ad-radius: 0.5rem;
-	--ad-radius-lg: 0.75rem;
+	--academy-radius-sm: 0.25rem;
+	--academy-radius: 0.5rem;
+	--academy-radius-lg: 0.75rem;
 
-	--ad-shadow-soft: 0 1px 2px rgba(16, 44, 73, 0.06);
+	--academy-shadow-soft: 0 1px 2px rgba(16, 44, 73, 0.06);
 
-	--ad-touch: 2.75rem;
+	--academy-touch: 2.75rem;
 
 	/* ~1260px content column on desktop. */
-	--ad-content: 78.75rem;
-	--ad-header-h: 4.5rem;
+	--academy-content: 78.75rem;
+	--academy-header-h: 4.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	:root {
-		--ad-motion: 0ms;
+		--academy-motion: 0ms;
 	}
 }
 
 @media (prefers-reduced-motion: no-preference) {
 	:root {
-		--ad-motion: 160ms;
+		--academy-motion: 160ms;
 	}
 }

@@ -19,25 +19,25 @@ $brand = academy_dan_branding();
 </head>
 <body <?php body_class(); ?>>
 <?php wp_body_open(); ?>
-<a class="ad-skip-link" href="#ad-main"><?php esc_html_e('Перейти к содержимому', 'academy-dan-child'); ?></a>
-<header class="ad-site-header" role="banner">
-	<div class="ad-shell ad-site-header__inner">
-		<div class="ad-brand">
+<a class="academy-skip-link" href="#academy-main"><?php esc_html_e('Перейти к содержимому', 'academy-dan-child'); ?></a>
+<header class="academy-site-header" role="banner">
+	<div class="academy-shell academy-site-header__inner">
+		<div class="academy-brand">
 			<?php if (has_custom_logo()) : ?>
 				<?php the_custom_logo(); ?>
 			<?php else : ?>
-				<a class="ad-brand__home" href="<?php echo esc_url(home_url('/')); ?>">
-					<img class="ad-brand__mark" src="<?php echo esc_url(academy_dan_mark_url()); ?>" width="40" height="40" alt="">
+				<a class="academy-brand__home" href="<?php echo esc_url(home_url('/')); ?>">
+					<img class="academy-brand__mark" src="<?php echo esc_url(academy_dan_mark_url()); ?>" width="40" height="40" alt="">
 				</a>
 			<?php endif; ?>
-			<a class="ad-brand__text" href="<?php echo esc_url(home_url('/')); ?>">
-				<span class="ad-brand__title ad-brand__title--full"><?php echo esc_html($brand['org_short']); ?></span>
-				<span class="ad-brand__title ad-brand__title--short"><?php echo esc_html($brand['org_short_mobile']); ?></span>
-				<span class="ad-brand__tag"><?php echo esc_html($brand['portal_name']); ?></span>
+			<a class="academy-brand__text" href="<?php echo esc_url(home_url('/')); ?>">
+				<span class="academy-brand__title academy-brand__title--full"><?php echo esc_html($brand['org_short']); ?></span>
+				<span class="academy-brand__title academy-brand__title--short"><?php echo esc_html($brand['org_short_mobile']); ?></span>
+				<span class="academy-brand__tag"><?php echo esc_html($brand['portal_name']); ?></span>
 			</a>
 		</div>
 
-		<nav class="ad-site-nav" aria-label="<?php esc_attr_e('Основная навигация', 'academy-dan-child'); ?>">
+		<nav class="academy-site-nav" aria-label="<?php esc_attr_e('Основная навигация', 'academy-dan-child'); ?>">
 			<?php
 			wp_nav_menu(
 				array(
@@ -50,23 +50,23 @@ $brand = academy_dan_branding();
 			?>
 		</nav>
 
-		<div class="ad-header-actions">
-			<a class="ad-btn ad-btn--primary" href="<?php echo esc_url(home_url('/raspisanie/')); ?>">
+		<div class="academy-header-actions">
+			<a class="academy-btn academy-btn--primary" href="<?php echo esc_url(home_url('/raspisanie/')); ?>">
 				<?php esc_html_e('Расписание', 'academy-dan-child'); ?>
 			</a>
 			<button
 				type="button"
-				class="ad-nav-toggle"
-				data-ad-nav-toggle
+				class="academy-nav-toggle"
+				data-academy-nav-toggle
 				aria-expanded="false"
-				aria-controls="ad-mobile-nav"
+				aria-controls="academy-mobile-nav"
 			>
 				<span class="screen-reader-text"><?php esc_html_e('Меню', 'academy-dan-child'); ?></span>
 				☰
 			</button>
 		</div>
 	</div>
-	<div class="ad-shell ad-mobile-nav" id="ad-mobile-nav" data-ad-mobile-nav>
+	<div class="academy-shell academy-mobile-nav" id="academy-mobile-nav" data-academy-mobile-nav>
 		<?php
 		wp_nav_menu(
 			array(

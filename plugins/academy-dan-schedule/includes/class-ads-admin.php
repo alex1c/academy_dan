@@ -45,6 +45,14 @@ class ADS_Admin {
 		add_submenu_page('ads-schedule', 'Доступность', 'Доступность', 'ads_manage_directories', 'ads-availability', array(__CLASS__, 'render_availability'));
 		add_submenu_page('ads-schedule', 'Замены', 'Замены', 'ads_manage_replacements', 'ads-replacements', array(__CLASS__, 'render_replacements'));
 		add_submenu_page('ads-schedule', 'История', 'История', 'ads_view_schedule_admin', 'ads-history', array(__CLASS__, 'render_history'));
+		add_submenu_page(
+			'ads-schedule',
+			'Сервис (демо)',
+			'Сервис (демо)',
+			'ads_manage_settings',
+			'ads-service',
+			array(__CLASS__, 'render_service')
+		);
 	}
 
 	/**
@@ -55,6 +63,7 @@ class ADS_Admin {
 		$ads_pages = array(
 			'ads-schedule', 'ads-groups', 'ads-teachers', 'ads-subjects', 'ads-rooms',
 			'ads-buildings', 'ads-periods', 'ads-calendar', 'ads-availability', 'ads-replacements', 'ads-history',
+			'ads-service',
 		);
 		if (!in_array($page, $ads_pages, true)) {
 			return;
@@ -132,5 +141,38 @@ class ADS_Admin {
 
 	public static function render_history() {
 		self::shell('История публикаций', 'history');
+	}
+
+	/**
+	 * Demo seed / service tools (capability-gated). Safe by default.
+	 */
+	public static function render_service() {
+		if (!ADS_Caps::can('ads_manage_settings') && !current_user_can('manage_options')) {
+			wp_die('Недостаточно прав.');
+		}
+		$notice = '';
+		if (isset($_GET['ads_seed'])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$lessons = isset($_GET['lessons']) ? (int) $_GET['lessons'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$forced = !empty($_GET['forced']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$notice = '<div class="notice notice-success is-dismissible"><p>'
+				. esc_html(
+					$forced
+						? sprintf('Демо-данные перезаписаны (force). Уроков в демо-неделе: %d.', $lessons)
+						: sprintf('Демо-seed выполнен без принудительной перезаписи. Уроков: %d.', $lessons)
+				)
+				. '</p></div>';
+		}
+		echo '<div class="wrap">';
+		echo '<h1>Сервис (демо-данные)</h1>';
+		echo $notice; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<p>Инструмент только для учебных/демо-площадок. Не затрагивает REST API и боевую модель данных произвольно — только явный seed.</p>';
+		echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="max-width:40rem">';
+		echo '<input type="hidden" name="action" value="ads_seed_demo">';
+		wp_nonce_field('ads_seed_demo');
+		echo '<p><label><input type="checkbox" name="ads_seed_force" value="1"> ';
+		echo '<strong>Перезаписать</strong> уже заполненную демо-неделю (иначе существующее плотное расписание не трогается).</label></p>';
+		echo '<p class="description">Без галочки seed только дополняет справочники / создаёт неделю, если уроков мало (&lt; 50). С галочкой — полная пересборка демо-уроков.</p>';
+		echo '<p><button type="submit" class="button button-primary">Заполнить демо-данными</button></p>';
+		echo '</form></div>';
 	}
 }

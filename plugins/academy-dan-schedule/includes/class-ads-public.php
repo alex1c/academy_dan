@@ -596,11 +596,11 @@ class ADS_Public {
 			return '';
 		}
 		$label = (string) ($lesson['status_label'] ?? 'Изменение');
-		$cls = 'ad-chip ad-chip--replace';
+		$cls = 'academy-chip academy-chip--replace';
 		if ($status === 'cancel') {
-			$cls = 'ad-chip ad-chip--cancel';
+			$cls = 'academy-chip academy-chip--cancel';
 		} elseif ($status === 'practice') {
-			$cls = 'ad-chip ad-chip--practice';
+			$cls = 'academy-chip academy-chip--practice';
 		}
 		return '<span class="' . esc_attr($cls) . '">' . esc_html($label) . '</span>';
 	}
@@ -621,7 +621,7 @@ class ADS_Public {
 		$pair = (string) ($lesson['pair'] ?? '');
 		$p = $pmap[$pair] ?? array('start' => '—', 'end' => '—');
 		$lines = self::lesson_lines($lesson, $view);
-		$cls = 'ad-lesson-card';
+		$cls = 'academy-lesson-card';
 		$status = (string) ($lesson['status'] ?? 'normal');
 		if ($status === 'replace_teacher' || $status === 'replace_room') {
 			$cls .= ' is-replace';
@@ -631,14 +631,14 @@ class ADS_Public {
 			$cls .= ' is-practice';
 		}
 		$html = '<article class="' . esc_attr($cls) . '">';
-		$html .= '<div class="ad-lesson-card__head">';
-		$html .= '<span class="ad-lesson-card__pair">' . esc_html($pair) . ' пара</span>';
-		$html .= '<span class="ad-lesson-card__time">' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</span>';
+		$html .= '<div class="academy-lesson-card__head">';
+		$html .= '<span class="academy-lesson-card__pair">' . esc_html($pair) . ' пара</span>';
+		$html .= '<span class="academy-lesson-card__time">' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</span>';
 		$html .= '</div>';
-		$html .= '<div class="ad-status-line">' . self::render_status_chip($lesson) . '</div>';
-		$html .= '<h3 class="ad-lesson-card__title">' . esc_html((string) ($lesson['title'] ?? '')) . '</h3>';
-		$html .= '<p class="ad-lesson-card__teacher">' . esc_html($lines['line1']) . '</p>';
-		$html .= '<span class="ad-lesson-card__room">' . esc_html($lines['line2']) . '</span>';
+		$html .= '<div class="academy-status-line">' . self::render_status_chip($lesson) . '</div>';
+		$html .= '<h3 class="academy-lesson-card__title">' . esc_html((string) ($lesson['title'] ?? '')) . '</h3>';
+		$html .= '<p class="academy-lesson-card__teacher">' . esc_html($lines['line1']) . '</p>';
+		$html .= '<span class="academy-lesson-card__room">' . esc_html($lines['line2']) . '</span>';
 		$html .= '</article>';
 		return $html;
 	}
@@ -652,13 +652,13 @@ class ADS_Public {
 	 */
 	public static function render_cell_html($lesson, $view) {
 		if (!$lesson) {
-			return '<span class="ad-cell-empty"></span>';
+			return '<span class="academy-cell-empty"></span>';
 		}
 		$lines = self::lesson_lines($lesson, $view);
-		$html = '<div class="ad-cell-lesson">';
-		$html .= '<div class="ad-cell-lesson__title">' . esc_html((string) ($lesson['title'] ?? '')) . '</div>';
-		$html .= '<div class="ad-cell-lesson__teacher">' . esc_html($lines['line1']) . '</div>';
-		$html .= '<span class="ad-cell-lesson__room">' . esc_html($lines['line2']) . '</span>';
+		$html = '<div class="academy-cell-lesson">';
+		$html .= '<div class="academy-cell-lesson__title">' . esc_html((string) ($lesson['title'] ?? '')) . '</div>';
+		$html .= '<div class="academy-cell-lesson__teacher">' . esc_html($lines['line1']) . '</div>';
+		$html .= '<span class="academy-cell-lesson__room">' . esc_html($lines['line2']) . '</span>';
 		$html .= self::render_status_chip($lesson);
 		$html .= '</div>';
 		return $html;
@@ -678,17 +678,17 @@ class ADS_Public {
 	 */
 	public static function render_mobile_html(array $week, $view, $entity, $day_index, array $periods, $base_url, array $nav_args) {
 		if (empty($week['published'])) {
-			return '<div class="ad-unpublished" role="status"><h2>Расписание не опубликовано</h2><p>На выбранную неделю расписание ещё не опубликовано.</p></div>';
+			return '<div class="academy-unpublished" role="status"><h2>Расписание не опубликовано</h2><p>На выбранную неделю расписание ещё не опубликовано.</p></div>';
 		}
 		$days = isset($week['days']) && is_array($week['days']) ? $week['days'] : array();
 		if (!$days) {
-			return '<div class="ad-alert ad-alert--empty">Нет учебных дней</div>';
+			return '<div class="academy-alert academy-alert--empty">Нет учебных дней</div>';
 		}
 		if ($day_index < 0 || $day_index >= count($days)) {
 			$day_index = 0;
 		}
 
-		$tabs = '<div class="ad-day-tabs" role="tablist" aria-label="Учебные дни">';
+		$tabs = '<div class="academy-day-tabs" role="tablist" aria-label="Учебные дни">';
 		foreach ($days as $idx => $day) {
 			$selected = ((int) $idx === (int) $day_index);
 			$today_cls = (!empty($week['today']) && ($day['date'] ?? '') === $week['today']) ? ' is-today' : '';
@@ -700,7 +700,7 @@ class ADS_Public {
 				$base_url
 			);
 			// Anchors work without JavaScript; progressive JS may intercept.
-			$tabs .= '<a role="tab" class="ad-day-tab' . esc_attr($today_cls) . '" href="' . esc_url($href) . '" data-ad-day-index="' . (int) $idx . '" aria-selected="' . ($selected ? 'true' : 'false') . '">';
+			$tabs .= '<a role="tab" class="academy-day-tab' . esc_attr($today_cls) . '" href="' . esc_url($href) . '" data-academy-day-index="' . (int) $idx . '" aria-selected="' . ($selected ? 'true' : 'false') . '">';
 			$tabs .= esc_html((string) ($day['weekday'] ?? ''));
 			$tabs .= '<small>' . esc_html(self::format_ru_date((string) ($day['date'] ?? ''))) . '</small>';
 			$tabs .= '</a>';
@@ -721,10 +721,10 @@ class ADS_Public {
 					return ((int) ($a['pair'] ?? 0)) <=> ((int) ($b['pair'] ?? 0));
 				}
 			);
-			$panels .= '<div class="ad-schedule-panel" role="tabpanel" data-ad-day-panel="' . (int) $idx . '"' . ($active ? '' : ' hidden') . '>';
-			$panels .= '<h2 class="ad-day-heading">' . esc_html((string) ($day['weekday_full'] ?? '')) . ' <span class="ad-day-heading__date">' . esc_html(self::format_ru_date((string) ($day['date'] ?? ''))) . '</span></h2>';
+			$panels .= '<div class="academy-schedule-panel" role="tabpanel" data-academy-day-panel="' . (int) $idx . '"' . ($active ? '' : ' hidden') . '>';
+			$panels .= '<h2 class="academy-day-heading">' . esc_html((string) ($day['weekday_full'] ?? '')) . ' <span class="academy-day-heading__date">' . esc_html(self::format_ru_date((string) ($day['date'] ?? ''))) . '</span></h2>';
 			if (!$lessons) {
-				$panels .= '<div class="ad-alert ad-alert--empty">Нет занятий</div>';
+				$panels .= '<div class="academy-alert academy-alert--empty">Нет занятий</div>';
 			} else {
 				foreach ($lessons as $lesson) {
 					$panels .= self::render_lesson_card_html($lesson, $view, $periods);
@@ -747,7 +747,7 @@ class ADS_Public {
 	 */
 	public static function render_desktop_html(array $week, $view, $entity, array $periods) {
 		if (empty($week['published'])) {
-			return '<div class="ad-unpublished" role="status"><h2>Расписание не опубликовано</h2><p>На выбранную неделю расписание ещё не опубликовано.</p></div>';
+			return '<div class="academy-unpublished" role="status"><h2>Расписание не опубликовано</h2><p>На выбранную неделю расписание ещё не опубликовано.</p></div>';
 		}
 		$days = isset($week['days']) && is_array($week['days']) ? $week['days'] : array();
 		$pmap = array();
@@ -759,10 +759,10 @@ class ADS_Public {
 			$pairs[] = (int) ($p['pair'] ?? 0);
 		}
 
-		$html = '<div class="ad-week-table-wrap" tabindex="0"><table class="ad-week-table"><colgroup>';
-		$html .= '<col class="ad-time-col" style="width:5.75rem">';
+		$html = '<div class="academy-week-table-wrap" tabindex="0"><table class="academy-week-table"><colgroup>';
+		$html .= '<col class="academy-time-col" style="width:5.75rem">';
 		foreach ($days as $_d) {
-			$html .= '<col class="ad-day-col">';
+			$html .= '<col class="academy-day-col">';
 		}
 		$html .= '</colgroup><thead><tr><th scope="col">Пара</th>';
 		foreach ($days as $day) {
@@ -776,7 +776,7 @@ class ADS_Public {
 
 		foreach ($pairs as $pair) {
 			$p = $pmap[(string) $pair] ?? array('start' => '—', 'end' => '—');
-			$html .= '<tr><th scope="row" class="ad-time-col">' . esc_html((string) $pair) . '<br>' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</th>';
+			$html .= '<tr><th scope="row" class="academy-time-col">' . esc_html((string) $pair) . '<br>' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</th>';
 			foreach ($days as $day) {
 				$filtered = self::filter_lessons_for_entity(
 					isset($day['lessons']) && is_array($day['lessons']) ? $day['lessons'] : array(),
@@ -821,7 +821,7 @@ class ADS_Public {
 	public static function render_today_html(array $payload, $view, $entity) {
 		$weeks = isset($payload['weeks']) && is_array($payload['weeks']) ? $payload['weeks'] : array();
 		if (!$weeks) {
-			return '<div class="ad-alert ad-alert--empty" role="status">Опубликованное расписание пока отсутствует.</div>';
+			return '<div class="academy-alert academy-alert--empty" role="status">Опубликованное расписание пока отсутствует.</div>';
 		}
 		$today = (string) ($weeks[0]['today'] ?? wp_date('Y-m-d'));
 		$week = null;
@@ -841,7 +841,7 @@ class ADS_Public {
 			}
 		}
 		if (!$day) {
-			return '<div class="ad-alert ad-alert--empty" role="status">Сегодня неучебный день или нет опубликованного дня.</div>';
+			return '<div class="academy-alert academy-alert--empty" role="status">Сегодня неучебный день или нет опубликованного дня.</div>';
 		}
 		$lessons = self::filter_lessons_for_entity(
 			isset($day['lessons']) && is_array($day['lessons']) ? $day['lessons'] : array(),
@@ -855,22 +855,22 @@ class ADS_Public {
 			}
 		);
 		if (!$lessons) {
-			return '<div class="ad-alert ad-alert--empty" role="status">На сегодня занятий нет.</div>';
+			return '<div class="academy-alert academy-alert--empty" role="status">На сегодня занятий нет.</div>';
 		}
 		$periods = isset($payload['periods']) && is_array($payload['periods']) ? $payload['periods'] : array();
 		$pmap = array();
 		foreach ($periods as $p) {
 			$pmap[(string) ($p['pair'] ?? '')] = $p;
 		}
-		$html = '<ul class="ad-today-list">';
+		$html = '<ul class="academy-today-list">';
 		foreach ($lessons as $lesson) {
 			$pair = (string) ($lesson['pair'] ?? '');
 			$p = $pmap[$pair] ?? array('start' => '—', 'end' => '—');
 			$lines = self::lesson_lines($lesson, $view);
-			$html .= '<li class="ad-today-item">';
-			$html .= '<div class="ad-today-item__time">' . esc_html($pair) . ' пара · ' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</div>';
-			$html .= '<div class="ad-today-item__title">' . esc_html((string) ($lesson['title'] ?? '—')) . '</div>';
-			$html .= '<div class="ad-today-item__meta">' . esc_html($lines['line1'] . ' · ' . $lines['line2']) . '</div>';
+			$html .= '<li class="academy-today-item">';
+			$html .= '<div class="academy-today-item__time">' . esc_html($pair) . ' пара · ' . esc_html(($p['start'] ?? '—') . '–' . ($p['end'] ?? '—')) . '</div>';
+			$html .= '<div class="academy-today-item__title">' . esc_html((string) ($lesson['title'] ?? '—')) . '</div>';
+			$html .= '<div class="academy-today-item__meta">' . esc_html($lines['line1'] . ' · ' . $lines['line2']) . '</div>';
 			$html .= '</li>';
 		}
 		$html .= '</ul>';
@@ -920,16 +920,16 @@ class ADS_Public {
 		$items = self::replacements_payload(array('limit' => (int) $atts['limit']));
 		ob_start();
 		if (!$items) {
-			echo '<div class="ad-alert ad-alert--empty" role="status">На данный момент опубликованных замен нет</div>';
+			echo '<div class="academy-alert academy-alert--empty" role="status">На данный момент опубликованных замен нет</div>';
 		} else {
-			echo '<div class="ad-repl-list">';
+			echo '<div class="academy-repl-list">';
 			foreach ($items as $item) {
-				echo '<article class="ad-repl-item"><div><div class="ad-repl-item__top"><p class="ad-meta">';
+				echo '<article class="academy-repl-item"><div><div class="academy-repl-item__top"><p class="academy-meta">';
 				echo '<time>' . esc_html($item['date']) . '</time> ';
 				echo '<span>' . esc_html($item['group']) . '</span> ';
 				echo '<span>' . esc_html($item['pair']) . ' пара</span></p>';
-				echo '<span class="ad-chip ad-chip--replace">' . esc_html($item['change']) . '</span></div>';
-				echo '<h3 class="ad-repl-item__title">' . esc_html($item['detail']) . '</h3></div>';
+				echo '<span class="academy-chip academy-chip--replace">' . esc_html($item['change']) . '</span></div>';
+				echo '<h3 class="academy-repl-item__title">' . esc_html($item['detail']) . '</h3></div>';
 				echo '<a href="' . esc_url($item['url']) . '">Подробнее</a></article>';
 			}
 			echo '</div>';

@@ -1,17 +1,16 @@
 <?php
 /**
  * Force-rebuild demo week so each weekday has distinct subjects.
- * Local / owner-operated only — not for automated prod DB writes.
+ * Local / owner-operated only — refuses without explicit confirmation.
  *
- * docker compose exec -T wordpress php wp-content/plugins/academy-dan-schedule/bin/force-seed-demo.php
+ * docker compose exec -T wordpress env ADS_CONFIRM_FORCE_SEED=YES \
+ *   php wp-content/plugins/academy-dan-schedule/bin/force-seed-demo.php
  *
  * @package AcademyDanSchedule
  */
 
-// Bootstrap WordPress from plugin bin path inside the container.
 $wp_load = dirname(__DIR__, 4) . '/wp-load.php';
 if (!is_readable($wp_load)) {
-	// Bind-mounted plugin lives at /var/www/html/wp-content/plugins/academy-dan-schedule
 	$wp_load = '/var/www/html/wp-load.php';
 }
 if (!is_readable($wp_load)) {
@@ -25,6 +24,15 @@ if (!class_exists('ADS_Seed')) {
 	exit(1);
 }
 
+// Hard gate: never silently wipe an existing dense demo week.
+if (getenv('ADS_CONFIRM_FORCE_SEED') !== 'YES') {
+	fwrite(
+		STDERR,
+		"Refusing force seed. Re-run with ADS_CONFIRM_FORCE_SEED=YES to rebuild demo lessons.\n"
+	);
+	exit(2);
+}
+
 $result = ADS_Seed::run(true);
 echo 'OK seed ' . wp_json_encode($result) . PHP_EOL;
 
@@ -33,7 +41,7 @@ $entity = (string) ($payload['entity'] ?? '');
 $week = $payload['weeks'][0] ?? null;
 if (!$week) {
 	fwrite(STDERR, "No published week after seed\n");
-	exit(2);
+	exit(3);
 }
 foreach ($week['days'] as $i => $day) {
 	$lessons = ADS_Public::filter_lessons_for_entity($day['lessons'], 'groups', $entity);
@@ -57,6 +65,6 @@ $unique = count(array_unique($sigs));
 echo 'unique_day_signatures=' . $unique . '/' . count($sigs) . PHP_EOL;
 if ($unique < 2) {
 	fwrite(STDERR, "FAIL: days still identical after force seed\n");
-	exit(3);
+	exit(4);
 }
 echo "FORCE_SEED_DISTINCT_DAYS_OK\n";

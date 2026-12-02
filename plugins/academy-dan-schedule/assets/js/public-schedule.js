@@ -22,24 +22,24 @@
 
 	function activateDay(root, dayIndex, href) {
 		var idx = String(dayIndex)
-		var tabs = root.querySelectorAll('[data-ad-day-index]')
-		var panels = root.querySelectorAll('[data-ad-day-panel]')
+		var tabs = root.querySelectorAll('[data-academy-day-index]')
+		var panels = root.querySelectorAll('[data-academy-day-panel]')
 		if (!panels.length) {
 			return false
 		}
 		tabs.forEach(function (tab) {
-			var on = tab.getAttribute('data-ad-day-index') === idx
+			var on = tab.getAttribute('data-academy-day-index') === idx
 			tab.setAttribute('aria-selected', on ? 'true' : 'false')
 		})
 		panels.forEach(function (panel) {
-			var on = panel.getAttribute('data-ad-day-panel') === idx
+			var on = panel.getAttribute('data-academy-day-panel') === idx
 			if (on) {
 				panel.removeAttribute('hidden')
 			} else {
 				panel.setAttribute('hidden', 'hidden')
 			}
 		})
-		root.setAttribute('data-ad-day', idx)
+		root.setAttribute('data-academy-day', idx)
 		if (href && window.history && window.history.replaceState) {
 			try {
 				window.history.replaceState(null, '', href)
@@ -51,20 +51,20 @@
 	}
 
 	function initSsrSchedule() {
-		var root = document.querySelector('[data-ad-schedule][data-ads-ssr]')
+		var root = document.querySelector('[data-academy-schedule][data-academy-ssr]')
 		if (!root) {
 			return
 		}
-		// Theme portal.js skips when data-ads-bound is set (template sets it).
-		root.setAttribute('data-ads-bound', '1')
+		// Theme portal.js skips when data-academy-bound is set (template sets it).
+		root.setAttribute('data-academy-bound', '1')
 
 		// Day tabs: prefer in-place panel toggle; fall back to full navigation.
 		root.addEventListener('click', function (ev) {
-			var tab = ev.target && ev.target.closest ? ev.target.closest('[data-ad-day-index]') : null
+			var tab = ev.target && ev.target.closest ? ev.target.closest('[data-academy-day-index]') : null
 			if (!tab || !root.contains(tab)) {
 				return
 			}
-			var idx = parseInt(tab.getAttribute('data-ad-day-index'), 10)
+			var idx = parseInt(tab.getAttribute('data-academy-day-index'), 10)
 			if (isNaN(idx)) {
 				return
 			}
@@ -75,8 +75,8 @@
 		})
 
 		// Entity select: full GET submit (server re-render). No client filter.
-		var form = root.querySelector('.ad-schedule-entity-form')
-		var select = root.querySelector('[data-ad-entity-select]')
+		var form = root.querySelector('.academy-schedule-entity-form')
+		var select = root.querySelector('[data-academy-entity-select]')
 		if (form && select) {
 			select.addEventListener('change', function () {
 				form.submit()

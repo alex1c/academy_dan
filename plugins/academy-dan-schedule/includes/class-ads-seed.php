@@ -25,16 +25,30 @@ class ADS_Seed {
 
 	/**
 	 * Admin POST handler (capability-gated).
+	 *
+	 * Safe by default: does not rebuild an already-dense demo week unless the
+	 * operator explicitly checks «перезаписать» (ads_seed_force=1).
 	 */
 	public static function admin_seed() {
 		if (!ADS_Caps::can('ads_manage_settings') && !current_user_can('manage_options')) {
 			wp_die('Недостаточно прав.');
 		}
 		check_admin_referer('ads_seed_demo');
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified above.
+		$force = !empty($_POST['ads_seed_force']);
 		try {
-			// Force rebuild so demo weekdays get distinct subjects (public UI day tabs).
-			$result = self::run(true);
-			wp_safe_redirect(add_query_arg(array('page' => 'ads-schedule', 'ads_seed' => '1', 'lessons' => $result['lessons']), admin_url('admin.php')));
+			$result = self::run($force);
+			wp_safe_redirect(
+				add_query_arg(
+					array(
+						'page' => 'ads-schedule',
+						'ads_seed' => '1',
+						'lessons' => $result['lessons'],
+						'forced' => $force ? '1' : '0',
+					),
+					admin_url('admin.php')
+				)
+			);
 			exit;
 		} catch (Throwable $e) {
 			wp_die(esc_html($e->getMessage()));

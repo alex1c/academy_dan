@@ -45,18 +45,18 @@ async function lessonSignature(page) {
 	return page.evaluate(() => {
 		const visible = [
 			...document.querySelectorAll(
-				'[data-ad-mobile-schedule] .ad-schedule-panel:not([hidden]) .ad-lesson-card__title'
+				'[data-academy-mobile-schedule] .academy-schedule-panel:not([hidden]) .academy-lesson-card__title'
 			),
 		]
 		const titles = visible.map((n) => n.textContent.trim())
 		const heading = document
 			.querySelector(
-				'[data-ad-mobile-schedule] .ad-schedule-panel:not([hidden]) .ad-day-heading'
+				'[data-academy-mobile-schedule] .academy-schedule-panel:not([hidden]) .academy-day-heading'
 			)
 			?.textContent?.trim()
 		const selected = document
-			.querySelector('[data-ad-day-index][aria-selected="true"]')
-			?.getAttribute('data-ad-day-index')
+			.querySelector('[data-academy-day-index][aria-selected="true"]')
+			?.getAttribute('data-academy-day-index')
 		return { selected, heading, titles, signature: titles.join('|') }
 	})
 }
@@ -79,10 +79,10 @@ async function run() {
 		const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
 		await page.goto(BASE + '/raspisanie/', { waitUntil: 'domcontentloaded', timeout: 60000 })
 		await page.waitForTimeout(800)
-		const ssr = await page.locator('[data-ad-schedule]').getAttribute('data-ads-ssr')
-		assert(ssr === '1', 'schedule root marked data-ads-ssr')
-		const mobile = await page.locator('[data-ad-mobile-schedule]').innerText()
-		const desktop = await page.locator('[data-ad-desktop-schedule]').innerText()
+		const ssr = await page.locator('[data-academy-schedule]').getAttribute('data-academy-ssr')
+		assert(ssr === '1', 'schedule root marked data-academy-ssr')
+		const mobile = await page.locator('[data-academy-mobile-schedule]').innerText()
+		const desktop = await page.locator('[data-academy-desktop-schedule]').innerText()
 		assert(!/Загрузка/.test(mobile), 'mobile mount has no loading placeholder')
 		assert(!/Загрузка/.test(desktop), 'desktop mount has no loading placeholder')
 		assert(desktop.length > 40, 'desktop SSR has schedule text')
@@ -113,7 +113,7 @@ async function run() {
 			await page.waitForTimeout(350)
 			const state = await page.evaluate(() => {
 				const main =
-					document.querySelector('#ad-main') ||
+					document.querySelector('#academy-main') ||
 					document.querySelector('main') ||
 					document.querySelector('.entry-content') ||
 					document.body
@@ -125,7 +125,7 @@ async function run() {
 					height: rect.height,
 					text: (main.innerText || '').trim().slice(0, 80),
 					loading: !!document.querySelector(
-						'[data-ad-schedule] .ad-loading'
+						'[data-academy-schedule] .academy-loading'
 					),
 				}
 			})
@@ -178,13 +178,13 @@ async function run() {
 			waitUntil: 'networkidle',
 			timeout: 60000,
 		})
-		await page.waitForSelector('[data-ad-day-index]', { timeout: 15000 })
-		const count = await page.locator('[data-ad-day-index]').count()
+		await page.waitForSelector('[data-academy-day-index]', { timeout: 15000 })
+		const count = await page.locator('[data-academy-day-index]').count()
 		assert(count >= 5, 'mobile day tabs present @' + width)
 
 		const fingerprints = []
 		for (let i = 0; i < Math.min(count, 6); i++) {
-			await page.locator('[data-ad-day-index]').nth(i).click()
+			await page.locator('[data-academy-day-index]').nth(i).click()
 			await page.waitForTimeout(200)
 			const fp = await lessonSignature(page)
 			fingerprints.push(fp)
@@ -227,7 +227,7 @@ async function run() {
 		})
 		const day0 = await page
 			.locator(
-				'[data-ad-mobile-schedule] .ad-schedule-panel:not([hidden]) .ad-lesson-card__title'
+				'[data-academy-mobile-schedule] .academy-schedule-panel:not([hidden]) .academy-lesson-card__title'
 			)
 			.allTextContents()
 		await page.goto(BASE + '/raspisanie/?ads_day=2', {
@@ -236,7 +236,7 @@ async function run() {
 		})
 		const day2 = await page
 			.locator(
-				'[data-ad-mobile-schedule] .ad-schedule-panel:not([hidden]) .ad-lesson-card__title'
+				'[data-academy-mobile-schedule] .academy-schedule-panel:not([hidden]) .academy-lesson-card__title'
 			)
 			.allTextContents()
 		assert(day0.length > 0, 'no-JS ads_day=0 has lessons')
@@ -255,10 +255,10 @@ async function run() {
 			waitUntil: 'domcontentloaded',
 			timeout: 60000,
 		})
-		const view = await page.locator('[data-ad-schedule]').getAttribute('data-ad-view')
+		const view = await page.locator('[data-academy-schedule]').getAttribute('data-academy-view')
 		assert(view === 'teachers', 'view=teachers SSR attribute')
 		const selected = await page
-			.locator('[data-ad-schedule-tab="teachers"]')
+			.locator('[data-academy-schedule-tab="teachers"]')
 			.getAttribute('aria-selected')
 		assert(selected === 'true', 'teachers tab selected')
 		await page.goto(BASE + '/raspisanie/?view=rooms', {
@@ -266,7 +266,7 @@ async function run() {
 			timeout: 60000,
 		})
 		assert(
-			(await page.locator('[data-ad-schedule]').getAttribute('data-ad-view')) ===
+			(await page.locator('[data-academy-schedule]').getAttribute('data-academy-view')) ===
 				'rooms',
 			'view=rooms SSR'
 		)
@@ -277,12 +277,63 @@ async function run() {
 	{
 		const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
 		await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 60000 })
-		const today = await page.locator('[data-ad-today-schedule]').innerText()
+		const today = await page.locator('[data-academy-today-schedule]').innerText()
 		assert(today.trim().length > 10, 'home today SSR has content')
 		assert(
 			!/Выберите группу/.test(today) || /пара/.test(today),
 			'home today shows lessons or clear empty state'
 		)
+		await page.close()
+	}
+
+	// --- Phase 2.4: EasyList / Adblock Plus false-positive simulation ---
+	// Inject EasyList cosmetic filters that hid Phase 2.3 markup (#ad-main etc.).
+	// After rename to academy-*, main content must stay visible.
+	{
+		const evidenceDir = path.resolve(OUT, '../phase-2-4')
+		fs.mkdirSync(evidenceDir, { recursive: true })
+		const page = await browser.newPage({ viewport: { width: 1366, height: 768 } })
+		await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 60000 })
+		await page.addStyleTag({
+			content: `
+				#ad-main, #ad-site-header, #ad-section { display: none !important; }
+				.ad-main, .ad-hero, .ad-section, .ad-btn, .ad-icon, .ad-cell, .ad-desktop-only {
+					display: none !important;
+				}
+			`,
+		})
+		await page.waitForTimeout(200)
+		const state = await page.evaluate(() => {
+			const main = document.querySelector('#academy-main')
+			const hero = document.querySelector('.academy-hero')
+			const section = document.querySelector('.academy-section')
+			const legacyMain = document.querySelector('#ad-main, .ad-main, .ad-hero, .ad-section')
+			const cs = main ? getComputedStyle(main) : null
+			return {
+				hasAcademyMain: !!main,
+				mainDisplay: cs && cs.display,
+				mainHeight: main ? main.getBoundingClientRect().height : 0,
+				mainText: main ? (main.innerText || '').trim().slice(0, 60) : '',
+				heroVisible: !!(hero && getComputedStyle(hero).display !== 'none'),
+				sectionVisible: !!(section && getComputedStyle(section).display !== 'none'),
+				legacyPresent: !!legacyMain,
+			}
+		})
+		fs.writeFileSync(
+			path.join(evidenceDir, 'adblock-sim.json'),
+			JSON.stringify(state, null, 2)
+		)
+		assert(state.hasAcademyMain, 'academy-main id present (not ad-main)')
+		assert(!state.legacyPresent, 'no legacy ad-main/ad-hero/ad-section selectors left')
+		assert(
+			state.mainDisplay !== 'none' && state.mainHeight > 100 && state.mainText.length > 10,
+			'EasyList ad-* rules do not hide #academy-main'
+		)
+		assert(state.heroVisible || state.sectionVisible, 'hero/section still visible under EasyList sim')
+		await page.screenshot({
+			path: path.join(evidenceDir, 'adblock-sim-home.png'),
+			fullPage: true,
+		})
 		await page.close()
 	}
 
